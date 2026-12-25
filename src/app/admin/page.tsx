@@ -100,7 +100,22 @@ interface ComingSoonAdminItem {
   updated_at?: string;
 }
 
-type Tab = 'movies' | 'tv_series' | 'coming_soon' | 'payments' | 'users' | 'add';
+interface AdminComment {
+  id: string;
+  movie_id: string;
+  user_id: string;
+  author_name: string | null;
+  content: string;
+  admin_reply: string | null;
+  admin_reply_at: string | null;
+  is_read: boolean;
+  created_at: string;
+  updated_at?: string;
+  movies?: { id: string; title: string; slug: string } | null;
+  profiles?: { full_name?: string | null; email?: string | null; avatar_url?: string | null } | null;
+}
+
+type Tab = 'movies' | 'tv_series' | 'coming_soon' | 'comments' | 'payments' | 'users' | 'add';
 
 export default function AdminPage() {
   const { user, isAdmin, canMaintain, isLoading } = useAuth();
@@ -111,6 +126,13 @@ export default function AdminPage() {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [comingSoonList, setComingSoonList] = useState<ComingSoonAdminItem[]>([]);
+  const [commentsList, setCommentsList] = useState<AdminComment[]>([]);
+  const [unreadCommentsCount, setUnreadCommentsCount] = useState(0);
+  const [commentSearch, setCommentSearch] = useState('');
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingCommentText, setEditingCommentText] = useState('');
+  const [replyingCommentId, setReplyingCommentId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
   const [comingSoonSearch, setComingSoonSearch] = useState('');
   const [editingCSId, setEditingCSId] = useState<string | null>(null);
   const [csTmdbSearch, setCsTmdbSearch] = useState('');
@@ -268,10 +290,11 @@ export default function AdminPage() {
 
       setLoading(true);
       try {
-        const [moviesRes, paymentsRes, csRes] = await Promise.all([
+        const [moviesRes, paymentsRes, csRes, commentsRes] = await Promise.all([
           fetch('/api/admin/movies'),
           fetch('/api/payments/verify?status=all'),
           fetch('/api/admin/coming-soon'),
+          fetch('/api/admin/comments'),
         ]);
 
         if (moviesRes.ok) {
@@ -285,6 +308,14 @@ export default function AdminPage() {
         if (csRes.ok) {
           const { comingSoon } = await csRes.json();
           setComingSoonList(comingSoon || []);
+        }
+        if (commentsRes.ok) {
+          const { comments: loadedComments, unreadCount } = await commentsRes.json();
+          setCommentsList(loadedComments || []);
+          setUnreadCommentsCount(unreadCount || 0);
+          if ((unreadCount || 0) > 0) {
+            showToast(`You have ${unreadCount} new comment${unreadCount === 1 ? '' : 's'}!`, 'info');
+          }
         }
       } catch (err) {
         console.error('Failed to fetch admin data:', err);
@@ -1174,6 +1205,107 @@ export default function AdminPage() {
     }
   };
 
+  const handleSaveCommentEdit = async (id: string) => {
+    const trimmed = editingCommentText.trim();
+    if (!trimmed) return;
+    setActionLoading(`cmt-edit-${id}`);
+    try {
+      const res = await fetch('/api/admin/comments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, content: trimmed, is_read: true }),
+      });
+      if (res.ok) {
+        const { comment } = await res.json();
+        setCommentsList((prev) => {
+          const next = prev.map((c) => (c.id === id ? comment : c));
+          setUnreadCommentsCount(next.filter((c) => !c.is_read).length);
+          return next;
+        });
+        setEditingCommentId(null);
+        showToast('Comment updated!', 'success');
+      } else {
+        const { error } = await res.json();
+        showToast(error || 'Failed to update comment', 'error');
+      }
+    } catch {
+      showToast('Failed to update comment', 'error');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleSaveCommentReply = async (id: string) => {
+    setActionLoading(`cmt-reply-${id}`);
+    try {
+      const res = await fetch('/api/admin/comments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, admin_reply: replyText.trim() }),
+      });
+      if (res.ok) {
+        const { comment } = await res.json();
+        setCommentsList((prev) => {
+          const next = prev.map((c) => (c.id === id ? comment : c));
+          setUnreadCommentsCount(next.filter((c) => !c.is_read).length);
+          return next;
+        });
+        setReplyingCommentId(null);
+        setReplyText('');
+        showToast('Reply saved as DubLK!', 'success');
+      } else {
+        const { error } = await res.json();
+        showToast(error || 'Failed to save reply', 'error');
+      }
+    } catch {
+      showToast('Failed to save reply', 'error');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleDeleteComment = async (id: string) => {
+    if (!confirm('Delete this comment?')) return;
+    setActionLoading(`cmt-del-${id}`);
+    try {
+      const res = await fetch('/api/admin/comments', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (res.ok) {
+        setCommentsList((prev) => {
+          const next = prev.filter((c) => c.id !== id);
+          setUnreadCommentsCount(next.filter((c) => !c.is_read).length);
+          return next;
+        });
+        showToast('Comment deleted', 'success');
+      } else {
+        const { error } = await res.json();
+        showToast(error || 'Failed to delete comment', 'error');
+      }
+    } catch {
+      showToast('Failed to delete comment', 'error');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleMarkAllCommentsRead = async () => {
+    try {
+      const res = await fetch('/api/admin/comments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ markAllRead: true }),
+      });
+      if (res.ok) {
+        setCommentsList((prev) => prev.map((c) => ({ ...c, is_read: true })));
+        setUnreadCommentsCount(0);
+        showToast('All comments marked as read', 'success');
+      }
+    } catch {}
+  };
+
   if (isLoading || loading || !canMaintain) {
     return (
       <div className="pt-32 flex justify-center">
@@ -1187,9 +1319,25 @@ export default function AdminPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
 
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-2xl sm:text-3xl font-display font-bold text-white">Admin Panel</h1>
-          <p className="text-dark-400 text-sm mt-1">Manage movies, TV series, payments, users, and streaming options</p>
+        <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-display font-bold text-white">Admin Panel</h1>
+            <p className="text-dark-400 text-sm mt-1">Manage movies, TV series, comments, payments, users, and streaming options</p>
+          </div>
+          {unreadCommentsCount > 0 && (
+            <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 animate-fade-in">
+              <span className="text-base">🔔</span>
+              <span className="text-xs sm:text-sm font-semibold">
+                {unreadCommentsCount} new comment{unreadCommentsCount === 1 ? '' : 's'} awaiting review
+              </span>
+              <button
+                onClick={() => setTab('comments')}
+                className="px-3 py-1 rounded-lg bg-amber-500 text-black text-xs font-bold hover:bg-amber-400 transition-colors"
+              >
+                View
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Quick Stats */}
@@ -1218,11 +1366,11 @@ export default function AdminPage() {
 
         {/* Tabs */}
         <div className="flex gap-1 p-1 rounded-xl bg-dark-800/50 border border-white/5 mb-8 w-fit flex-wrap">
-          {(['movies', 'tv_series', 'coming_soon', 'payments', 'users', 'add'] as Tab[]).map((t) => (
+          {(['movies', 'tv_series', 'coming_soon', 'comments', 'payments', 'users', 'add'] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`px-5 py-2.5 text-sm font-medium rounded-lg transition-all ${
+              className={`px-5 py-2.5 text-sm font-medium rounded-lg transition-all inline-flex items-center gap-2 ${
                 tab === t
                   ? 'bg-brand-600 text-white shadow-lg shadow-brand-500/25 font-bold'
                   : 'text-dark-400 hover:text-white hover:bg-white/5'
@@ -1231,12 +1379,218 @@ export default function AdminPage() {
               {t === 'movies' && `🎬 Movies (${moviesList.length})`}
               {t === 'tv_series' && `📺 TV Series (${tvSeriesList.length})`}
               {t === 'coming_soon' && `⏳ Coming Soon (${comingSoonList.length})`}
+              {t === 'comments' && (
+                <>
+                  <span>💬 Comments ({commentsList.length})</span>
+                  {unreadCommentsCount > 0 && (
+                    <span className="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-red-500 text-white">
+                      {unreadCommentsCount}
+                    </span>
+                  )}
+                </>
+              )}
               {t === 'payments' && `💳 Payments (${purchases.length})`}
               {t === 'users' && `👥 Users${users.length > 0 ? ` (${users.length})` : ''}`}
               {t === 'add' && '➕ Add Media'}
             </button>
           ))}
         </div>
+
+        {/* COMMENTS TAB */}
+        {tab === 'comments' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 max-w-md flex-1">
+                <svg className="w-4 h-4 text-dark-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input
+                  type="text"
+                  value={commentSearch}
+                  onChange={(e) => setCommentSearch(e.target.value)}
+                  placeholder="Search comments by movie, user, or text..."
+                  className="w-full bg-transparent text-white text-sm placeholder-dark-500 focus:outline-none"
+                />
+              </div>
+              {unreadCommentsCount > 0 && (
+                <button
+                  onClick={handleMarkAllCommentsRead}
+                  className="px-4 py-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 text-xs font-bold whitespace-nowrap"
+                >
+                  ✓ Mark All as Read ({unreadCommentsCount})
+                </button>
+              )}
+            </div>
+
+            {(() => {
+              const q = commentSearch.trim().toLowerCase();
+              const filteredComments = q
+                ? commentsList.filter((c) => {
+                    const author = (c.profiles?.full_name || c.author_name || c.profiles?.email || '').toLowerCase();
+                    const movieTitle = (c.movies?.title || '').toLowerCase();
+                    return (
+                      c.content.toLowerCase().includes(q) ||
+                      author.includes(q) ||
+                      movieTitle.includes(q)
+                    );
+                  })
+                : commentsList;
+
+              if (filteredComments.length === 0) {
+                return (
+                  <div className="text-center py-12 rounded-xl bg-dark-800/40 border border-white/5">
+                    <p className="text-dark-400 text-sm">No comments found.</p>
+                  </div>
+                );
+              }
+
+              return filteredComments.map((c) => {
+                const displayName = c.profiles?.full_name?.trim() || c.author_name?.trim() || c.profiles?.email || 'User';
+                const isEditing = editingCommentId === c.id;
+                const isReplying = replyingCommentId === c.id;
+
+                return (
+                  <div
+                    key={c.id}
+                    className={`p-4 rounded-xl border transition-colors space-y-3 ${
+                      !c.is_read
+                        ? 'bg-amber-500/5 border-amber-500/30'
+                        : 'bg-dark-800/50 border-white/5'
+                    }`}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {!c.is_read && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-500 text-black text-[10px] font-extrabold uppercase">
+                            New
+                          </span>
+                        )}
+                        <span className="text-sm font-bold text-white">{displayName}</span>
+                        {c.profiles?.email && (
+                          <span className="text-xs text-dark-400">({c.profiles.email})</span>
+                        )}
+                        {c.movies?.title && (
+                          <span className="px-2 py-0.5 rounded bg-brand-500/15 text-brand-300 text-xs font-medium">
+                            🎬 {c.movies.title}
+                          </span>
+                        )}
+                        <span className="text-xs text-dark-500">• {timeAgo(c.created_at)}</span>
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {!c.is_read && (
+                          <button
+                            onClick={async () => {
+                              const res = await fetch('/api/admin/comments', {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: c.id, is_read: true }),
+                              });
+                              if (res.ok) {
+                                setCommentsList((prev) => {
+                                  const next = prev.map((item) =>
+                                    item.id === c.id ? { ...item, is_read: true } : item
+                                  );
+                                  setUnreadCommentsCount(next.filter((item) => !item.is_read).length);
+                                  return next;
+                                });
+                              }
+                            }}
+                            className="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 text-xs font-semibold"
+                          >
+                            ✓ Mark Read
+                          </button>
+                        )}
+                        {c.movies?.slug && (
+                          <a
+                            href={`/watch/${c.movies.slug}?mode=free`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-3 py-1 rounded-lg bg-brand-500/20 text-brand-300 border border-brand-500/30 hover:bg-brand-500/30 text-xs font-semibold"
+                          >
+                            Open Page ↗
+                          </a>
+                        )}
+                      </div>
+                    </div>
+
+                    {isEditing ? (
+                      <div className="space-y-2">
+                        <textarea
+                          value={editingCommentText}
+                          onChange={(e) => setEditingCommentText(e.target.value)}
+                          rows={2}
+                          className="w-full px-3 py-2 rounded-lg bg-dark-900 border border-white/15 text-white text-xs focus:outline-none focus:border-brand-500"
+                        />
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleSaveCommentEdit(c.id)}
+                            disabled={actionLoading === `cmt-edit-${c.id}`}
+                            className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold"
+                          >
+                            Save
+                          </button>
+                          <button
+                            onClick={() => setEditingCommentId(null)}
+                            className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-dark-300 text-xs"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-dark-200 whitespace-pre-wrap break-words">{c.content}</p>
+                    )}
+
+                    {c.admin_reply && !isReplying && (
+                      <div className="pl-3 border-l-2 border-brand-500 bg-brand-500/10 rounded-r-lg p-2.5 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="px-1.5 py-0.5 rounded bg-brand-500/30 text-brand-200 text-[10px] font-extrabold">
+                            DubLK
+                          </span>
+                          <span className="text-[11px] text-dark-400">
+                            {c.admin_reply_at ? timeAgo(c.admin_reply_at) : ''}
+                          </span>
+                        </div>
+                        <p className="text-xs text-white/90 whitespace-pre-wrap break-words">{c.admin_reply}</p>
+                      </div>
+                    )}
+
+                    {isReplying && (
+                      <div className="space-y-2 pt-1">
+                        <textarea
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          placeholder="Write reply as DubLK..."
+                          rows={2}
+                          className="w-full px-3 py-2 rounded-lg bg-dark-900 border border-brand-500/40 text-white text-xs focus:outline-none focus:border-brand-400"
+                        />
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleSaveCommentReply(c.id)}
+                            disabled={actionLoading === `cmt-reply-${c.id}`}
+                            className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold"
+                          >
+                            Save DubLK Reply
+                          </button>
+                          <button
+                            onClick={() => {
+                              setReplyingCommentId(null);
+                              setReplyText('');
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-dark-300 text-xs"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              });
+            })()}
+          </div>
+        )}
 
         {/* MOVIES TAB */}
         {tab === 'movies' && (

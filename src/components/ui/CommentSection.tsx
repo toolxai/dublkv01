@@ -1,0 +1,452 @@
+'use client';
+
+import { useState, useEffect, useMemo } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/components/ui/Toast';
+import { timeAgo } from '@/lib/utils';
+
+export interface CommentItem {
+  id: string;
+  movie_id: string;
+  parent_id?: string | null;
+  user_id: string;
+  author_name: string | null;
+  is_admin_reply?: boolean;
+  content: string;
+  admin_reply?: string | null;
+  admin_reply_at?: string | null;
+  created_at: string;
+  updated_at?: string;
+  profiles?: {
+    full_name?: string | null;
+    avatar_url?: string | null;
+    is_admin?: boolean;
+  } | null;
+}
+
+interface CommentSectionProps {
+  movieId: string;
+}
+
+export default function CommentSection({ movieId }: CommentSectionProps) {
+  const { user, isAdmin, canMaintain, openAuthModal } = useAuth();
+  const { showToast } = useToast();
+
+  const [comments, setComments] = useState<CommentItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [content, setContent] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  // Reply state
+  const [replyingToId, setReplyingToId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [replySubmitting, setReplySubmitting] = useState(false);
+
+  // Edit state
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+  const [editSubmitting, setEditSubmitting] = useState(false);
+
+  const isMasterAdmin = Boolean(isAdmin || canMaintain);
+
+  useEffect(() => {
+    let active = true;
+    async function loadComments() {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/comments?movieId=${encodeURIComponent(movieId)}`);
+        if (res.ok && active) {
+          const data = await res.json();
+          setComments(data.comments || []);
+        }
+      } catch (err) {
+        console.error('Failed to load comments:', err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadComments();
+    return () => {
+      active = false;
+    };
+  }, [movieId]);
+
+  const { topLevelComments, repliesByParent } = useMemo(() => {
+    const top: CommentItem[] = [];
+    const map: Record<string, CommentItem[]> = {};
+
+    for (const c of comments) {
+      if (c.parent_id) {
+        if (!map[c.parent_id]) map[c.parent_id] = [];
+        map[c.parent_id].push(c);
+      } else {
+        top.push(c);
+      }
+    }
+
+    // Sort replies oldest-first so threads read naturally top-to-bottom
+    for (const key of Object.keys(map)) {
+      map[key].sort(
+        (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      );
+    }
+
+    return { topLevelComments: top, repliesByParent: map };
+  }, [comments]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) {
+      openAuthModal();
+      return;
+    }
+
+    const trimmed = content.trim();
+    if (!trimmed) return;
+
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/comments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ movieId, content: trimmed }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Failed to post comment', 'error');
+        return;
+      }
+
+      if (data.comment) {
+        setComments((prev) => [data.comment, ...prev]);
+        setContent('');
+        showToast('Comment posted!', 'success');
+      }
+    } catch {
+      showToast('Failed to post comment', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleReplySubmit = async (parentId: string) => {
+    if (!user) {
+      openAuthModal();
+      return;
+    }
+    const trimmed = replyText.trim();
+    if (!trimmed) return;
+
+    setReplySubmitting(true);
+    try {
+      const res = await fetch('/api/comments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ movieId, parentId, content: trimmed }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Failed to post reply', 'error');
+        return;
+      }
+      if (data.comment) {
+        setComments((prev) => [data.comment, ...prev]);
+        setReplyText('');
+        setReplyingToId(null);
+        showToast('Reply posted!', 'success');
+      }
+    } catch {
+      showToast('Failed to post reply', 'error');
+    } finally {
+      setReplySubmitting(false);
+    }
+  };
+
+  const handleEditSave = async (id: string) => {
+    const trimmed = editText.trim();
+    if (!trimmed) return;
+
+    setEditSubmitting(true);
+    try {
+      const res = await fetch('/api/comments', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, content: trimmed }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Failed to update comment', 'error');
+        return;
+      }
+      if (data.comment) {
+        setComments((prev) => prev.map((c) => (c.id === id ? data.comment : c)));
+        setEditingId(null);
+        setEditText('');
+        showToast('Comment updated!', 'success');
+      }
+    } catch {
+      showToast('Failed to update comment', 'error');
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this comment?')) return;
+    try {
+      const res = await fetch('/api/comments', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Failed to delete comment', 'error');
+        return;
+      }
+      setComments((prev) => prev.filter((c) => c.id !== id && c.parent_id !== id));
+      showToast('Comment deleted', 'success');
+    } catch {
+      showToast('Failed to delete comment', 'error');
+    }
+  };
+
+  const renderCommentCard = (c: CommentItem, isReply = false) => {
+    const isAdminAuthor = Boolean(c.is_admin_reply || c.profiles?.is_admin);
+    const displayName = isAdminAuthor
+      ? 'DubLK'
+      : c.profiles?.full_name?.trim() || c.author_name?.trim() || 'User';
+    const canModify = Boolean(user && (user.id === c.user_id || isMasterAdmin));
+    const isEditing = editingId === c.id;
+
+    return (
+      <div
+        key={c.id}
+        className={`rounded-xl p-3 space-y-1.5 ${
+          isReply
+            ? 'bg-dark-900/80 border border-white/5 ml-3 border-l-2 border-l-brand-500/60'
+            : 'bg-dark-950/70 border border-white/5'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            {isAdminAuthor ? (
+              <span className="px-1.5 py-0.5 rounded bg-brand-500/25 text-brand-200 text-[10px] font-extrabold tracking-wide">
+                DubLK
+              </span>
+            ) : (
+              <span className="text-xs font-bold text-white truncate">
+                {displayName}
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] text-dark-400 whitespace-nowrap">
+            {timeAgo(c.created_at)}
+          </span>
+        </div>
+
+        {isEditing ? (
+          <div className="space-y-2 pt-1">
+            <textarea
+              value={editText}
+              onChange={(e) => setEditText(e.target.value)}
+              rows={2}
+              maxLength={1000}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-dark-950 border border-brand-500/50 text-white text-xs focus:outline-none resize-none"
+            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleEditSave(c.id)}
+                disabled={editSubmitting || !editText.trim()}
+                className="px-3 py-1 rounded-md bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white text-[11px] font-bold"
+              >
+                {editSubmitting ? 'Saving...' : 'Save'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingId(null);
+                  setEditText('');
+                }}
+                className="px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 text-dark-300 text-[11px]"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-dark-200 leading-relaxed whitespace-pre-wrap break-words">
+            {c.content}
+          </p>
+        )}
+
+        {/* Action links: Reply (on top-level), Edit, Delete */}
+        {!isEditing && (
+          <div className="flex items-center gap-3 pt-0.5">
+            {!isReply && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!user) {
+                    openAuthModal();
+                    return;
+                  }
+                  setReplyingToId(replyingToId === c.id ? null : c.id);
+                  setReplyText('');
+                }}
+                className="text-[11px] font-semibold text-brand-300 hover:text-brand-200 transition-colors"
+              >
+                Reply
+              </button>
+            )}
+            {canModify && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingId(c.id);
+                    setEditText(c.content);
+                  }}
+                  className="text-[11px] font-semibold text-dark-300 hover:text-white transition-colors"
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(c.id)}
+                  className="text-[11px] font-semibold text-red-400 hover:text-red-300 transition-colors"
+                >
+                  Delete
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="bg-dark-900/75 border border-white/10 rounded-2xl p-4 flex flex-col gap-3">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <h3 className="text-xs font-bold text-gray-300 tracking-wider uppercase flex items-center gap-2">
+          <span>💬</span> Comments
+        </h3>
+        <span className="text-[11px] font-semibold text-dark-400">
+          {comments.length} {comments.length === 1 ? 'comment' : 'comments'}
+        </span>
+      </div>
+
+      {/* Input Area */}
+      {user ? (
+        <form onSubmit={handleSubmit} className="space-y-2">
+          <textarea
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            placeholder={isMasterAdmin ? 'Write a comment as DubLK...' : 'Write a comment...'}
+            rows={2}
+            maxLength={1000}
+            className="w-full px-3 py-2 rounded-xl bg-dark-950/90 border border-white/10 text-white text-xs placeholder-dark-400 focus:outline-none focus:border-brand-500/60 resize-none"
+          />
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-dark-500">{content.length}/1000</span>
+            <button
+              type="submit"
+              disabled={submitting || !content.trim()}
+              className="px-4 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white text-xs font-bold transition-colors"
+            >
+              {submitting ? 'Posting...' : 'Post Comment'}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="p-3 rounded-xl bg-dark-950/80 border border-white/10 flex items-center justify-between gap-3">
+          <p className="text-xs text-dark-300">Sign in or sign up to leave a comment.</p>
+          <button
+            type="button"
+            onClick={() => openAuthModal()}
+            className="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold whitespace-nowrap transition-colors"
+          >
+            Sign In
+          </button>
+        </div>
+      )}
+
+      {/* Scrollable Comments List */}
+      <div className="max-h-[300px] sm:max-h-[340px] overflow-y-auto space-y-2.5 pr-1">
+        {loading ? (
+          <p className="text-xs text-dark-400 py-4 text-center">Loading comments...</p>
+        ) : topLevelComments.length === 0 ? (
+          <p className="text-xs text-dark-400 py-4 text-center italic">
+            No comments yet. Be the first to comment!
+          </p>
+        ) : (
+          topLevelComments.map((c) => {
+            const replies = repliesByParent[c.id] || [];
+            return (
+              <div key={c.id} className="space-y-2">
+                {renderCommentCard(c, false)}
+
+                {/* Inline Reply Input */}
+                {replyingToId === c.id && (
+                  <div className="ml-3 p-2.5 rounded-xl bg-dark-950/90 border border-brand-500/30 space-y-2">
+                    <textarea
+                      value={replyText}
+                      onChange={(e) => setReplyText(e.target.value)}
+                      placeholder={isMasterAdmin ? 'Reply as DubLK...' : 'Write a reply...'}
+                      rows={2}
+                      maxLength={1000}
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-dark-900 border border-white/10 text-white text-xs placeholder-dark-400 focus:outline-none focus:border-brand-500 resize-none"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleReplySubmit(c.id)}
+                        disabled={replySubmitting || !replyText.trim()}
+                        className="px-3 py-1 rounded-md bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white text-[11px] font-bold"
+                      >
+                        {replySubmitting ? 'Replying...' : 'Post Reply'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReplyingToId(null);
+                          setReplyText('');
+                        }}
+                        className="px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 text-dark-300 text-[11px]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Legacy admin_reply fallback if any */}
+                {c.admin_reply && (
+                  <div className="ml-3 pl-3 border-l-2 border-brand-500 bg-brand-500/10 rounded-r-lg p-2 space-y-1">
+                    <span className="px-1.5 py-0.5 rounded bg-brand-500/25 text-brand-200 text-[10px] font-extrabold">
+                      DubLK
+                    </span>
+                    <p className="text-xs text-white/90 leading-relaxed whitespace-pre-wrap break-words">
+                      {c.admin_reply}
+                    </p>
+                  </div>
+                )}
+
+                {/* Threaded Replies */}
+                {replies.length > 0 && (
+                  <div className="space-y-1.5">
+                    {replies.map((r) => renderCommentCard(r, true))}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}

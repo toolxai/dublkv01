@@ -4,11 +4,13 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/components/ui/Toast';
 import { createClient } from '@/lib/supabase/client';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import PricingModal from '@/components/payment/PricingModal';
 import DataFreeNoticeModal from '@/components/ui/DataFreeNoticeModal';
 import StreamScoreAndReactions from '@/components/ui/StreamScoreAndReactions';
+import CommentSection from '@/components/ui/CommentSection';
 
 interface StreamServer {
   url?: string;
@@ -69,6 +71,7 @@ function getEmbedUrl(server: StreamServer | null): string {
 
 export default function WatchClient({ movie, isFreeMode }: WatchClientProps) {
   const { user, openAuthModal, isLoading: authLoading } = useAuth();
+  const { showToast } = useToast();
   const router = useRouter();
 
   const [activeServerIdx, setActiveServerIdx] = useState(0);
@@ -189,6 +192,26 @@ export default function WatchClient({ movie, isFreeMode }: WatchClientProps) {
     setIframeLoaded(false);
   };
 
+  const handleShare = async () => {
+    const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: `${movie.title} | DubLK`,
+          url: shareUrl,
+        });
+        return;
+      }
+      await navigator.clipboard.writeText(shareUrl);
+      showToast('Link copied to clipboard!', 'success');
+    } catch {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast('Link copied to clipboard!', 'success');
+      } catch {}
+    }
+  };
+
   const handleUpgradeVip = () => {
     if (!user) {
       openAuthModal(() => {});
@@ -260,7 +283,7 @@ export default function WatchClient({ movie, isFreeMode }: WatchClientProps) {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {displayServers.map((srv, idx) => {
                   const isActive = idx === activeServerIdx;
-                  const labelName = `SERVER ${idx + 1}`;
+                  const labelName = srv.name?.trim() || srv.label?.trim() || `SERVER ${idx + 1}`;
                   return (
                     <button
                       key={srv.url || idx}
@@ -277,6 +300,9 @@ export default function WatchClient({ movie, isFreeMode }: WatchClientProps) {
                 })}
               </div>
             </div>
+
+            {/* Comments Section */}
+            <CommentSection movieId={movie.id} />
 
           </div>
 
@@ -298,6 +324,16 @@ export default function WatchClient({ movie, isFreeMode }: WatchClientProps) {
           </div>
 
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleShare}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-white text-xs sm:text-sm tracking-wide transition-all duration-200 bg-white/10 hover:bg-white/20 border border-white/15 active:scale-[0.97]"
+            >
+              <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+              </svg>
+              <span>Share</span>
+            </button>
             <Link
               href={`/download/movies/${movie.slug}`}
               className="relative inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-white text-xs sm:text-sm tracking-wide transition-all duration-300 bg-gradient-to-r from-[#FF1E56] via-[#FF0055] to-[#E60067] hover:from-[#FF0040] hover:via-[#E6004C] hover:to-[#CC005B] shadow-[0_4px_20px_rgba(255,30,86,0.35)] hover:shadow-[0_6px_25px_rgba(255,30,86,0.5)] hover:-translate-y-0.5 active:scale-[0.97] group"
