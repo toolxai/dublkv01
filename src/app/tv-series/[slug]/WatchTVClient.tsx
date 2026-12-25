@@ -387,8 +387,10 @@ export default function WatchTVClient({ series, initialMode = 'free' }: WatchTVC
               </div>
             </div>
 
-            {/* Comments Section */}
-            <CommentSection movieId={series.id} />
+            {/* Comments Section (Desktop: right column) */}
+            <div className="hidden lg:block">
+              <CommentSection movieId={series.id} />
+            </div>
 
           </div>
 
@@ -430,6 +432,11 @@ export default function WatchTVClient({ series, initialMode = 'free' }: WatchTVC
               <span>Download</span>
             </Link>
           </div>
+        </div>
+
+        {/* Comments Section (Mobile: below name card) */}
+        <div className="lg:hidden">
+          <CommentSection movieId={series.id} />
         </div>
 
         <DataFreeNoticeModal
