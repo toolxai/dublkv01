@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/Toast';
@@ -253,7 +253,9 @@ export default function AdminPage() {
     }
   }, [user, canMaintain, isLoading, router]);
 
-  // Fetch movies and payments
+  const fetchedForUserRef = useRef<string | null>(null);
+
+  // Fetch movies and payments (only once per signed-in user, not on tab focus / token refresh)
   useEffect(() => {
     async function fetchData() {
       if (isLoading) return;
@@ -261,6 +263,8 @@ export default function AdminPage() {
         setLoading(false);
         return;
       }
+      if (fetchedForUserRef.current === user.id) return;
+      fetchedForUserRef.current = user.id;
 
       setLoading(true);
       try {
@@ -290,7 +294,7 @@ export default function AdminPage() {
     }
 
     fetchData();
-  }, [user, canMaintain, isLoading]);
+  }, [user?.id, canMaintain, isLoading]);
 
   // Fetch users when users tab is opened
   useEffect(() => {
@@ -544,11 +548,6 @@ export default function AdminPage() {
         title: `Episode ${i + 1}`,
         servers: [
           { name: 'SERVER 1', input_type: 'url', url: `https://vidsrc.me/embed/tv/${selectedTmdb.id}/1/${i + 1}`, enabled: true },
-          { name: 'SERVER 2', input_type: 'url', url: `https://embed.su/embed/tv/${selectedTmdb.id}/1/${i + 1}`, enabled: true },
-          { name: 'SERVER 3', input_type: 'url', url: `https://2embed.org/embed/tv/${selectedTmdb.id}/1/${i + 1}`, enabled: true },
-          { name: 'SERVER 4', input_type: 'url', url: `https://autoembed.co/tv/tmdb/${selectedTmdb.id}-1-${i + 1}`, enabled: true },
-          { name: 'SERVER 5', input_type: 'url', url: `https://multiembed.mov/directstream.php?video_id=${selectedTmdb.id}&s=1&e=${i + 1}`, enabled: true },
-          { name: 'SERVER 6', input_type: 'url', url: `https://vidlink.pro/tv/${selectedTmdb.id}/1/${i + 1}`, enabled: true },
         ]
       }));
 
@@ -729,14 +728,16 @@ export default function AdminPage() {
                 enabled: s.enabled !== false,
               };
             })
-          : Array.from({ length: 6 }, (_, srvIdx) => ({
-              id: `srv-${srvIdx + 1}`,
-              name: `SERVER ${srvIdx + 1}`,
-              input_type: 'url' as const,
-              url: `https://vidsrc.me/embed/tv/${tmdbId || 13278}/${seasonNum}/${epNum}`,
-              embed_code: '',
-              enabled: true,
-            }));
+          : [
+              {
+                id: 'srv-1',
+                name: 'SERVER 1',
+                input_type: 'url' as const,
+                url: `https://vidsrc.me/embed/tv/${tmdbId || 13278}/${seasonNum}/${epNum}`,
+                embed_code: '',
+                enabled: true,
+              },
+            ];
 
         const rawVip = Array.isArray(ep.vip_servers) ? ep.vip_servers : [];
         const vip_servers: StreamServer[] = rawVip.map((s: any, srvIdx: number) => {
@@ -1348,24 +1349,24 @@ export default function AdminPage() {
                         </div>
                       </div>
 
-                      {/* Movie Download Links Section */}
+                      {/* Movie Download Link Section */}
                       <div className="p-4 rounded-2xl bg-dark-800/80 border border-white/10 space-y-3">
                         <div className="flex items-center justify-between flex-wrap gap-2">
                           <label className="text-xs font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
-                            <span>📥</span> Movie Download Links (720p / 1080p)
+                            <span>📥</span> Movie Download Link
                           </label>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[11px] text-dark-400">Quick Add:</span>
-                            <button onClick={() => addMovieDownloadLink('720p', '720p Download link 1')} className="px-2 py-1 text-xs rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 hover:bg-blue-500/30">+ 720p Link 1</button>
-                            <button onClick={() => addMovieDownloadLink('720p', '720p Download link 2 Fast')} className="px-2 py-1 text-xs rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30">+ 720p Link 2 Fast</button>
-                            <button onClick={() => addMovieDownloadLink('1080p', '1080 Download link 1')} className="px-2 py-1 text-xs rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 hover:bg-blue-500/30">+ 1080p Link 1</button>
-                            <button onClick={() => addMovieDownloadLink('1080p', '1080 Download link 2 Fast')} className="px-2 py-1 text-xs rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30">+ 1080p Link 2 Fast</button>
-                            <button onClick={() => addMovieDownloadLink('720p', 'Download Link')} className="px-2 py-1 text-xs rounded bg-white/5 text-dark-200 border border-white/10 hover:bg-white/10">+ Custom Link</button>
-                          </div>
+                          {(!editForm.download_links || editForm.download_links.length === 0) && (
+                            <button
+                              onClick={() => addMovieDownloadLink('720p', 'Download Link')}
+                              className="px-3 py-1 text-xs rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/30 hover:bg-blue-500/30 font-medium"
+                            >
+                              + Add Download Link
+                            </button>
+                          )}
                         </div>
 
                         {(!editForm.download_links || editForm.download_links.length === 0) ? (
-                          <p className="text-xs text-dark-400 italic">No download links added yet. Click quick add buttons above.</p>
+                          <p className="text-xs text-dark-400 italic">No download link added yet.</p>
                         ) : (
                           <div className="space-y-2.5">
                             {editForm.download_links.map((link, dlIdx) => (
@@ -1538,7 +1539,7 @@ export default function AdminPage() {
                     <span>📺 Edit TV Series:</span>
                     <span className="text-[#00ff73]">{tvEditForm.title}</span>
                   </h3>
-                  <p className="text-xs text-dark-400 mt-0.5">Manage Seasons, Episodes, Description, and Stream Servers (SERVER 1 to 6)</p>
+                  <p className="text-xs text-dark-400 mt-0.5">Manage Seasons, Episodes, Description, and Stream Link</p>
                 </div>
                 <button onClick={() => setEditingTVSeries(null)} className="text-dark-400 hover:text-white p-2">✕</button>
               </div>
@@ -1602,11 +1603,6 @@ export default function AdminPage() {
                               title: `Episode ${i + 1}`,
                               servers: [
                                 { name: 'SERVER 1', input_type: 'url', url: '', enabled: true },
-                                { name: 'SERVER 2', input_type: 'url', url: '', enabled: true },
-                                { name: 'SERVER 3', input_type: 'url', url: '', enabled: true },
-                                { name: 'SERVER 4', input_type: 'url', url: '', enabled: true },
-                                { name: 'SERVER 5', input_type: 'url', url: '', enabled: true },
-                                { name: 'SERVER 6', input_type: 'url', url: '', enabled: true },
                               ]
                             }))
                           };
@@ -1673,11 +1669,6 @@ export default function AdminPage() {
                               title: `Episode ${newEpNum}`,
                               servers: [
                                 { name: 'SERVER 1', input_type: 'url', url: '', enabled: true },
-                                { name: 'SERVER 2', input_type: 'url', url: '', enabled: true },
-                                { name: 'SERVER 3', input_type: 'url', url: '', enabled: true },
-                                { name: 'SERVER 4', input_type: 'url', url: '', enabled: true },
-                                { name: 'SERVER 5', input_type: 'url', url: '', enabled: true },
-                                { name: 'SERVER 6', input_type: 'url', url: '', enabled: true },
                               ]
                             });
                             setTvEditForm({ ...tvEditForm, seasons });
@@ -1724,19 +1715,16 @@ export default function AdminPage() {
                   <div className="bg-white/5 border border-white/10 p-4 rounded-2xl space-y-4">
                     <div className="flex items-center justify-between border-b border-white/10 pb-3 flex-wrap gap-2">
                       <h4 className="text-sm font-bold text-white">
-                        Servers for Season {tvEditForm.seasons[selectedSeasonIdx].season_number} — Episode {tvEditForm.seasons[selectedSeasonIdx].episodes[selectedEpisodeIdx].episode_number}
+                        Stream Link for Season {tvEditForm.seasons[selectedSeasonIdx].season_number} — Episode {tvEditForm.seasons[selectedSeasonIdx].episodes[selectedEpisodeIdx].episode_number}
                       </h4>
-                    </div>
-
-                    {/* Quick Add Server Bar for Episode */}
-                    <div className="flex items-center justify-between gap-2 flex-wrap bg-dark-900/60 p-2.5 rounded-xl border border-white/5">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[11px] font-bold text-dark-400">Quick Add:</span>
-                        <button onClick={() => addTVEpisodeServer(selectedSeasonIdx, selectedEpisodeIdx, 'free', 'Doodstream')} className="px-2.5 py-1 text-xs rounded bg-white/5 hover:bg-white/10 text-dark-200 border border-white/10">+ Doodstream</button>
-                        <button onClick={() => addTVEpisodeServer(selectedSeasonIdx, selectedEpisodeIdx, 'free', 'VOE')} className="px-2.5 py-1 text-xs rounded bg-white/5 hover:bg-white/10 text-dark-200 border border-white/10">+ VOE</button>
-                        <button onClick={() => addTVEpisodeServer(selectedSeasonIdx, selectedEpisodeIdx, 'free', 'Google Drive')} className="px-2.5 py-1 text-xs rounded bg-white/5 hover:bg-white/10 text-dark-200 border border-white/10">+ Google Drive</button>
-                        <button onClick={() => addTVEpisodeServer(selectedSeasonIdx, selectedEpisodeIdx, 'free')} className="px-2.5 py-1 text-xs rounded bg-white/5 hover:bg-white/10 text-dark-200 border border-white/10">+ Custom Server</button>
-                      </div>
+                      {(tvEditForm.seasons[selectedSeasonIdx].episodes[selectedEpisodeIdx].servers || []).length === 0 && (
+                        <button
+                          onClick={() => addTVEpisodeServer(selectedSeasonIdx, selectedEpisodeIdx, 'free')}
+                          className="px-3 py-1 rounded-lg text-xs font-bold bg-[#00ff73] text-black hover:opacity-90"
+                        >
+                          + Add Stream Link
+                        </button>
+                      )}
                     </div>
 
                     {/* Episode Server Cards */}
@@ -1746,20 +1734,14 @@ export default function AdminPage() {
 
                       if (serverList.length === 0) {
                         return (
-                          <div className="text-center py-8 border border-dashed border-white/10 rounded-xl bg-dark-900/40">
-                            <p className="text-xs text-dark-400 mb-2">No servers added for this episode yet.</p>
-                            <button
-                              onClick={() => addTVEpisodeServer(selectedSeasonIdx, selectedEpisodeIdx, 'free')}
-                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#00ff73] text-black"
-                            >
-                              + Add First Server
-                            </button>
+                          <div className="text-center py-6 border border-dashed border-white/10 rounded-xl bg-dark-900/40">
+                            <p className="text-xs text-dark-400">No stream link added for this episode yet.</p>
                           </div>
                         );
                       }
 
                       return (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div className={`grid grid-cols-1 ${serverList.length > 1 ? 'md:grid-cols-2' : ''} gap-3`}>
                           {serverList.map((server, srvIdx) => {
                             const isEmbed = server.input_type === 'embed';
                             return (
@@ -1781,22 +1763,26 @@ export default function AdminPage() {
                                       <option value="url">Direct URL</option>
                                       <option value="embed">Embed Code</option>
                                     </select>
-                                    <button
-                                      onClick={() => moveTVEpisodeServer(selectedSeasonIdx, selectedEpisodeIdx, 'free', srvIdx, 'up')}
-                                      disabled={srvIdx === 0}
-                                      className="px-1.5 py-0.5 bg-white/5 hover:bg-white/10 text-xs rounded disabled:opacity-30 text-white"
-                                      title="Move Up"
-                                    >
-                                      ▲
-                                    </button>
-                                    <button
-                                      onClick={() => moveTVEpisodeServer(selectedSeasonIdx, selectedEpisodeIdx, 'free', srvIdx, 'down')}
-                                      disabled={srvIdx === serverList.length - 1}
-                                      className="px-1.5 py-0.5 bg-white/5 hover:bg-white/10 text-xs rounded disabled:opacity-30 text-white"
-                                      title="Move Down"
-                                    >
-                                      ▼
-                                    </button>
+                                    {serverList.length > 1 && (
+                                      <>
+                                        <button
+                                          onClick={() => moveTVEpisodeServer(selectedSeasonIdx, selectedEpisodeIdx, 'free', srvIdx, 'up')}
+                                          disabled={srvIdx === 0}
+                                          className="px-1.5 py-0.5 bg-white/5 hover:bg-white/10 text-xs rounded disabled:opacity-30 text-white"
+                                          title="Move Up"
+                                        >
+                                          ▲
+                                        </button>
+                                        <button
+                                          onClick={() => moveTVEpisodeServer(selectedSeasonIdx, selectedEpisodeIdx, 'free', srvIdx, 'down')}
+                                          disabled={srvIdx === serverList.length - 1}
+                                          className="px-1.5 py-0.5 bg-white/5 hover:bg-white/10 text-xs rounded disabled:opacity-30 text-white"
+                                          title="Move Down"
+                                        >
+                                          ▼
+                                        </button>
+                                      </>
+                                    )}
                                     <button
                                       onClick={() => removeTVEpisodeServer(selectedSeasonIdx, selectedEpisodeIdx, 'free', srvIdx)}
                                       className="px-2 py-0.5 rounded bg-red-500/10 text-red-400 hover:bg-red-500/20 text-xs font-bold transition-colors"
@@ -1821,24 +1807,24 @@ export default function AdminPage() {
                       );
                     })()}
 
-                    {/* Episode Download Links Section */}
+                    {/* Episode Download Link Section */}
                     <div className="mt-4 p-4 rounded-2xl bg-dark-900/80 border border-white/10 space-y-3">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <label className="text-xs font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
-                          <span>📥</span> Episode Download Links
+                          <span>📥</span> Episode Download Link
                         </label>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] text-dark-400">Quick Add:</span>
-                          <button onClick={() => addEpisodeDownloadLink(selectedSeasonIdx, selectedEpisodeIdx, '720p', '720p Download link 1')} className="px-2 py-1 text-xs rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 hover:bg-blue-500/30">+ 720p Link 1</button>
-                          <button onClick={() => addEpisodeDownloadLink(selectedSeasonIdx, selectedEpisodeIdx, '720p', '720p Download link 2 Fast')} className="px-2 py-1 text-xs rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30">+ 720p Link 2 Fast</button>
-                          <button onClick={() => addEpisodeDownloadLink(selectedSeasonIdx, selectedEpisodeIdx, '1080p', '1080 Download link 1')} className="px-2 py-1 text-xs rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 hover:bg-blue-500/30">+ 1080p Link 1</button>
-                          <button onClick={() => addEpisodeDownloadLink(selectedSeasonIdx, selectedEpisodeIdx, '1080p', '1080 Download link 2 Fast')} className="px-2 py-1 text-xs rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30">+ 1080p Link 2 Fast</button>
-                          <button onClick={() => addEpisodeDownloadLink(selectedSeasonIdx, selectedEpisodeIdx, '720p', 'Download Link')} className="px-2 py-1 text-xs rounded bg-white/5 text-dark-200 border border-white/10 hover:bg-white/10">+ Custom Link</button>
-                        </div>
+                        {(!tvEditForm.seasons[selectedSeasonIdx]?.episodes[selectedEpisodeIdx]?.download_links || tvEditForm.seasons[selectedSeasonIdx].episodes[selectedEpisodeIdx].download_links.length === 0) && (
+                          <button
+                            onClick={() => addEpisodeDownloadLink(selectedSeasonIdx, selectedEpisodeIdx, '720p', 'Download Link')}
+                            className="px-3 py-1 text-xs rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/30 hover:bg-blue-500/30 font-medium"
+                          >
+                            + Add Download Link
+                          </button>
+                        )}
                       </div>
 
                       {(!tvEditForm.seasons[selectedSeasonIdx]?.episodes[selectedEpisodeIdx]?.download_links || tvEditForm.seasons[selectedSeasonIdx].episodes[selectedEpisodeIdx].download_links.length === 0) ? (
-                        <p className="text-xs text-dark-400 italic">No episode download links added yet. Click quick add buttons above.</p>
+                        <p className="text-xs text-dark-400 italic">No episode download link added yet.</p>
                       ) : (
                         <div className="space-y-2">
                           {tvEditForm.seasons[selectedSeasonIdx].episodes[selectedEpisodeIdx].download_links.map((link, dlIdx) => (

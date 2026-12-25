@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (res.ok) {
         const data = await res.json();
         if (data.authenticated && data.user) {
-          setUser(data.user);
+          setUser((prev) => (prev?.id === data.user.id ? prev : data.user));
           setRole(data.role || 'user');
           setIsAdmin(Boolean(data.isAdmin));
           setCanMaintain(Boolean(data.canMaintain));
@@ -138,10 +138,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Subscribe to auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
         if (!isMounted) return;
         const prevUser = previousUserRef.current;
         const newUser = session?.user ?? null;
+
+        // Ignore background token refreshes / focus re-emissions for the same signed-in user
+        if (
+          !initialLoadRef.current &&
+          prevUser?.id &&
+          newUser?.id === prevUser.id &&
+          (event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN')
+        ) {
+          setSession(session);
+          return;
+        }
 
         await handleSession(session);
 
