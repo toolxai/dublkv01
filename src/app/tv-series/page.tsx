@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import TVSeriesCard, { TVSeriesItem } from '@/components/ui/TVSeriesCard';
-import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import { MovieGridSkeleton } from '@/components/ui/Skeleton';
 
 export default function TVSeriesCatalogPage() {
   const [seriesList, setSeriesList] = useState<TVSeriesItem[]>([]);
@@ -138,9 +138,7 @@ export default function TVSeriesCatalogPage() {
 
         {/* Grid */}
         {loading ? (
-          <div className="flex justify-center py-20">
-            <LoadingSpinner size="lg" text="Loading TV series..." />
-          </div>
+          <MovieGridSkeleton count={14} />
         ) : filteredSeries.length === 0 ? (
           <div className="text-center py-20">
             <div className="w-20 h-20 rounded-full bg-dark-800 flex items-center justify-center mx-auto mb-4">

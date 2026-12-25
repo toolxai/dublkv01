@@ -1,9 +1,11 @@
+import { Suspense } from 'react';
 import { createAdminClient } from '@/lib/supabase/admin';
 import HomeClient from '@/app/HomeClient';
 import MovieRow from '@/components/ui/MovieRow';
 import TVSeriesRow from '@/components/ui/TVSeriesRow';
 import ComingSoonRow from '@/components/ui/ComingSoonRow';
 import MediaRow from '@/components/ui/MediaRow';
+import { HomePageSkeleton } from '@/components/ui/Skeleton';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -48,7 +50,7 @@ async function getComingSoonItems() {
   }
 }
 
-export default async function HomePage() {
+async function HomeContent() {
   const [allMedia, comingSoonItems] = await Promise.all([
     getMediaItems(),
     getComingSoonItems(),
@@ -112,5 +114,13 @@ export default async function HomePage() {
         <MediaRow title="Top Rated" items={topRatedMedia} icon="⭐" />
       </div>
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={<HomePageSkeleton />}>
+      <HomeContent />
+    </Suspense>
   );
 }
