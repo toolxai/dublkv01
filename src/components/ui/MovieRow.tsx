@@ -14,7 +14,7 @@ interface Movie {
 }
 
 interface MovieRowProps {
-  title: string;
+  title?: string;
   movies: Movie[];
   icon?: string;
 }
@@ -48,14 +48,16 @@ export default function MovieRow({ title, movies, icon }: MovieRowProps) {
   return (
     <section className="relative group/row max-w-7xl mx-auto px-5 sm:px-8 lg:px-10">
       {/* Section Header */}
-      <div className="flex items-center gap-3 mb-4">
-        {icon && <span className="text-xl">{icon}</span>}
-        <h2 className="text-lg sm:text-xl font-display font-bold text-white">
-          {title}
-        </h2>
-        <div className="h-[2px] flex-1 max-w-[100px] bg-gradient-to-r from-brand-500/50 to-transparent rounded-full" />
-        <span className="text-xs text-dark-500 font-medium">{movies.length} movies</span>
-      </div>
+      {title && (
+        <div className="flex items-center gap-3 mb-4">
+          {icon && <span className="text-xl">{icon}</span>}
+          <h2 className="text-lg sm:text-xl font-display font-bold text-white">
+            {title}
+          </h2>
+          <div className="h-[2px] flex-1 max-w-[100px] bg-gradient-to-r from-brand-500/50 to-transparent rounded-full" />
+          <span className="text-xs text-dark-500 font-medium">{movies.length} movies</span>
+        </div>
+      )}
 
       {/* Scroll Container */}
       <div className="relative">

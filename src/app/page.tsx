@@ -70,6 +70,7 @@ export default async function HomePage() {
 
   // 1. Recently Added Movies
   const recentlyAddedMovies = movies.slice(0, 20);
+  const moreRecentlyAddedMovies = movies.slice(20, 40);
 
   // 2. Coming Soon Movies
   const comingSoonMoviesList = comingSoonMovies.slice(0, 20);
@@ -93,7 +94,10 @@ export default async function HomePage() {
       {/* Rows in exact requested order */}
       <div className="relative mt-4 sm:-mt-6 lg:-mt-12 z-10 space-y-8 sm:space-y-10 pb-16">
         {/* 1 Recently added movies */}
-        <MovieRow title="Recently Added Movies" movies={recentlyAddedMovies} icon="🎬" />
+        <div className="space-y-3 sm:space-y-4">
+          <MovieRow title="Recently Added Movies" movies={recentlyAddedMovies} icon="🎬" />
+          <MovieRow movies={moreRecentlyAddedMovies} />
+        </div>
 
         {/* 2 Coming soon movies */}
         <ComingSoonRow title="Coming Soon Movies" comingSoonItems={comingSoonMoviesList} icon="⏳" />

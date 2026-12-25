@@ -112,24 +112,33 @@ export default function HeroBanner({ movies }: HeroBannerProps) {
             )}
 
             {/* CTA Buttons */}
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
               <Link
-                href={`/movies/${movie.slug}`}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-white text-dark-950 font-semibold rounded-xl hover:bg-dark-100 transition-all duration-200 shadow-xl shadow-white/10"
+                href={(movie as any).free_servers?.is_tv ? `/tv-series/${movie.slug}` : `/movies/${movie.slug}`}
+                className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 bg-white text-dark-950 font-semibold rounded-xl hover:bg-dark-100 transition-all duration-200 shadow-xl shadow-white/10 text-sm sm:text-base"
               >
                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                   <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
                 </svg>
-                Watch Now
+                Play
               </Link>
               <Link
-                href={`/movies/${movie.slug}`}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 text-white font-semibold rounded-xl backdrop-blur-sm border border-white/10 hover:bg-white/20 transition-all duration-200"
+                href="/movies"
+                className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 bg-brand-500/20 text-brand-200 font-semibold rounded-xl backdrop-blur-sm border border-brand-400/30 hover:bg-brand-500/30 hover:text-white transition-all duration-200 text-sm sm:text-base"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
                 </svg>
-                More Info
+                All Movies
+              </Link>
+              <Link
+                href="/tv-series"
+                className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 bg-secondary-500/20 text-secondary-200 font-semibold rounded-xl backdrop-blur-sm border border-secondary-400/30 hover:bg-secondary-500/30 hover:text-white transition-all duration-200 text-sm sm:text-base"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+                All Series
               </Link>
             </div>
           </div>
