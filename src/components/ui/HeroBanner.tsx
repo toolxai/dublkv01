@@ -46,7 +46,7 @@ export default function HeroBanner({ movies }: HeroBannerProps) {
   const movie = movies[currentIndex];
 
   return (
-    <section className="relative min-h-[480px] sm:min-h-[540px] lg:min-h-[600px] lg:h-[75vh] lg:max-h-[820px] w-full overflow-hidden">
+    <section className="relative min-h-[400px] sm:min-h-[540px] lg:min-h-[600px] lg:h-[75vh] lg:max-h-[820px] w-full overflow-hidden">
       {/* Background Image */}
       <div className={`absolute inset-0 transition-opacity duration-500 ${isTransitioning ? 'opacity-0' : 'opacity-100'}`}>
         {movie.backdrop_url ? (
@@ -70,7 +70,7 @@ export default function HeroBanner({ movies }: HeroBannerProps) {
       <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-dark-950 to-transparent" />
 
       {/* Content — centred vertically with safe bottom clearance for overlapping rows */}
-      <div className="relative h-full flex items-center pt-20 sm:pt-24 pb-14 sm:pb-16 lg:pb-20">
+      <div className="relative h-full flex items-center pt-20 sm:pt-24 pb-10 sm:pb-16 lg:pb-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
           <div className={`max-w-2xl transition-all duration-500 ${isTransitioning ? 'opacity-0 translate-y-4' : 'opacity-100 translate-y-0'}`}>
             {/* Sinhala Dubbed Badge */}
@@ -112,30 +112,30 @@ export default function HeroBanner({ movies }: HeroBannerProps) {
             )}
 
             {/* CTA Buttons */}
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <div className="flex flex-nowrap sm:flex-wrap items-center gap-2 sm:gap-3">
               <Link
                 href={(movie as any).free_servers?.is_tv ? `/tv-series/${movie.slug}` : `/movies/${movie.slug}`}
-                className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 bg-white text-dark-950 font-semibold rounded-xl hover:bg-dark-100 transition-all duration-200 shadow-xl shadow-white/10 text-sm sm:text-base"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 py-2 sm:px-6 sm:py-3 bg-white text-dark-950 font-semibold rounded-xl hover:bg-dark-100 transition-all duration-200 shadow-xl shadow-white/10 text-xs sm:text-base whitespace-nowrap"
               >
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                <svg className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                   <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
                 </svg>
                 Play
               </Link>
               <Link
                 href="/movies"
-                className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 bg-brand-500/20 text-brand-200 font-semibold rounded-xl backdrop-blur-sm border border-brand-400/30 hover:bg-brand-500/30 hover:text-white transition-all duration-200 text-sm sm:text-base"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 py-2 sm:px-6 sm:py-3 bg-brand-500/20 text-brand-200 font-semibold rounded-xl backdrop-blur-sm border border-brand-400/30 hover:bg-brand-500/30 hover:text-white transition-all duration-200 text-xs sm:text-base whitespace-nowrap"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
                 </svg>
                 All Movies
               </Link>
               <Link
                 href="/tv-series"
-                className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 bg-secondary-500/20 text-secondary-200 font-semibold rounded-xl backdrop-blur-sm border border-secondary-400/30 hover:bg-secondary-500/30 hover:text-white transition-all duration-200 text-sm sm:text-base"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 py-2 sm:px-6 sm:py-3 bg-secondary-500/20 text-secondary-200 font-semibold rounded-xl backdrop-blur-sm border border-secondary-400/30 hover:bg-secondary-500/30 hover:text-white transition-all duration-200 text-xs sm:text-base whitespace-nowrap"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                 </svg>
                 All Series

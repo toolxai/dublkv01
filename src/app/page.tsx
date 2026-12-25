@@ -92,7 +92,7 @@ export default async function HomePage() {
       <HomeClient heroMovies={heroMovies} />
 
       {/* Rows in exact requested order */}
-      <div className="relative mt-4 sm:-mt-6 lg:-mt-12 z-10 space-y-8 sm:space-y-10 pb-16">
+      <div className="relative -mt-2 sm:-mt-6 lg:-mt-12 z-10 space-y-8 sm:space-y-10 pb-16">
         {/* 1 Recently added movies */}
         <div className="space-y-3 sm:space-y-4">
           <MovieRow title="Recently Added Movies" movies={recentlyAddedMovies} icon="🎬" />
