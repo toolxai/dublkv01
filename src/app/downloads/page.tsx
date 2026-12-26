@@ -289,10 +289,6 @@ export default function DownloadsStorePage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-500/15 border border-brand-500/30 text-brand-300 text-xs font-semibold mb-2">
-              <span>📥</span>
-              <span>Direct High-Speed Downloads</span>
-            </div>
             <h1 className="text-2xl sm:text-4xl font-display font-bold text-white">
               Download Store
             </h1>
