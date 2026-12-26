@@ -597,7 +597,7 @@ export default function DownloadsStorePage() {
 
       {/* Animated Floating Bottom Cart Window */}
       <div
-        className={`fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-xl transition-all duration-300 ${
+        className={`fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-xl transition-all duration-300 ${
           cart.length > 0
             ? 'translate-y-0 opacity-100 pointer-events-auto'
             : 'translate-y-8 opacity-0 pointer-events-none'

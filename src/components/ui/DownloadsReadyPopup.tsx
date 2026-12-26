@@ -70,7 +70,7 @@ export default function DownloadsReadyPopup() {
       {!modalOpen && (
         <button
           onClick={handleOpenDownloads}
-          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-40 flex items-center gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-brand-600 to-secondary-600 text-white shadow-2xl shadow-brand-500/30 border border-white/20 hover:scale-[1.03] active:scale-[0.98] transition-all animate-bounce"
+          className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 right-4 sm:right-6 z-40 flex items-center gap-3 px-4 py-3 rounded-2xl bg-gradient-to-r from-brand-600 to-secondary-600 text-white shadow-2xl shadow-brand-500/30 border border-white/20 hover:scale-[1.03] active:scale-[0.98] transition-all animate-bounce"
         >
           <span className="text-xl">🎉</span>
           <div className="text-left">
