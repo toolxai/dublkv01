@@ -114,7 +114,7 @@ export default function TVSeriesDetailClient({ series, relatedSeries, credits }:
   };
 
   const handleDownload = () => {
-    router.push(`/download/tv-series/${series.slug}`);
+    router.push(`/downloads?select=${encodeURIComponent(series.slug)}`);
   };
 
   // If user clicked "Play", render full custom TV player UI

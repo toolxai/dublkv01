@@ -7,7 +7,7 @@ interface MobileFooterNavProps {
   onSearchOpen: () => void;
 }
 
-const navItems = [
+const leftItems = [
   {
     label: 'Home',
     href: '/',
@@ -26,15 +26,9 @@ const navItems = [
       </svg>
     ),
   },
-  {
-    label: 'Request',
-    href: '/request',
-    icon: (
-      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-      </svg>
-    ),
-  },
+];
+
+const rightItems = [
   {
     label: 'TV Series',
     href: '/tv-series',
@@ -44,38 +38,49 @@ const navItems = [
       </svg>
     ),
   },
+  {
+    label: 'Downloads',
+    href: '/downloads',
+    icon: (
+      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+      </svg>
+    ),
+  },
 ];
 
 export default function MobileFooterNav({ onSearchOpen }: MobileFooterNavProps) {
   const pathname = usePathname();
 
+  const renderLink = (item: (typeof leftItems)[number]) => {
+    const isActive = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href));
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={`relative flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl transition-all duration-200 min-w-0 ${
+          isActive
+            ? 'text-brand-400'
+            : 'text-dark-500 hover:text-dark-300'
+        }`}
+      >
+        <span className={`transition-transform duration-200 ${isActive ? 'scale-110' : ''}`}>
+          {item.icon}
+        </span>
+        <span className="text-[10px] font-medium truncate">{item.label}</span>
+        {isActive && (
+          <span className="absolute bottom-1 w-1 h-1 rounded-full bg-brand-400" />
+        )}
+      </Link>
+    );
+  };
+
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-dark-950/95 backdrop-blur-xl border-t border-white/8 safe-area-pb">
       <div className="flex items-center justify-around px-2 py-1">
-        {navItems.map((item) => {
-          const isActive = pathname === item.href || (item.href !== '/' && pathname?.startsWith(item.href));
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl transition-all duration-200 min-w-0 ${
-                isActive
-                  ? 'text-brand-400'
-                  : 'text-dark-500 hover:text-dark-300'
-              }`}
-            >
-              <span className={`transition-transform duration-200 ${isActive ? 'scale-110' : ''}`}>
-                {item.icon}
-              </span>
-              <span className="text-[10px] font-medium truncate">{item.label}</span>
-              {isActive && (
-                <span className="absolute bottom-1 w-1 h-1 rounded-full bg-brand-400" />
-              )}
-            </Link>
-          );
-        })}
+        {leftItems.map(renderLink)}
 
-        {/* Search button */}
+        {/* Search button in the middle */}
         <button
           onClick={onSearchOpen}
           className="flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl text-dark-500 hover:text-dark-300 transition-all duration-200"
@@ -85,6 +90,8 @@ export default function MobileFooterNav({ onSearchOpen }: MobileFooterNavProps) 
           </svg>
           <span className="text-[10px] font-medium">Search</span>
         </button>
+
+        {rightItems.map(renderLink)}
       </div>
     </nav>
   );

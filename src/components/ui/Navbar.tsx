@@ -29,6 +29,7 @@ export default function Navbar() {
     { href: '/', label: 'Home' },
     { href: '/movies', label: 'Movies' },
     { href: '/tv-series', label: 'TV Series' },
+    { href: '/downloads', label: 'Downloads' },
     { href: '/request', label: 'Request' },
   ];
 

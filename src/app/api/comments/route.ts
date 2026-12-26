@@ -71,19 +71,16 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ comments: comments || [] });
 }
 
-// POST - Add a new comment or reply (requires authentication)
+// POST - Add a new comment or reply (guests can post with a name; signed-in users/admins supported)
 export async function POST(request: NextRequest) {
   const authClient = getAuthClient();
-  const { data: { user }, error: authError } = await authClient.auth.getUser();
-
-  if (authError || !user) {
-    return NextResponse.json({ error: 'Please sign in or sign up to post a comment.' }, { status: 401 });
-  }
+  const { data: { user } } = await authClient.auth.getUser();
 
   const body = await request.json();
   const movieId = body?.movieId;
   const parentId = body?.parentId || null;
   const rawContent = typeof body?.content === 'string' ? body.content.trim() : '';
+  const guestName = typeof body?.authorName === 'string' ? body.authorName.trim() : '';
 
   if (!movieId || !rawContent) {
     return NextResponse.json({ error: 'Movie ID and comment text are required.' }, { status: 400 });
@@ -93,29 +90,43 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Comment must be 1000 characters or fewer.' }, { status: 400 });
   }
 
+  if (!user && !guestName) {
+    return NextResponse.json({ error: 'Please enter your name to post a comment.' }, { status: 400 });
+  }
+
+  if (guestName.length > 60) {
+    return NextResponse.json({ error: 'Name must be 60 characters or fewer.' }, { status: 400 });
+  }
+
   const db = createAdminClient();
 
-  const { data: profile } = await db
-    .from('profiles')
-    .select('full_name, email, is_admin')
-    .eq('id', user.id)
-    .maybeSingle();
+  let isAdm = false;
+  let authorName = guestName || 'Guest';
 
-  const isAdm = Boolean(profile?.is_admin === true);
-  const authorName = isAdm
-    ? 'DubLK'
-    : profile?.full_name?.trim() ||
-      user.user_metadata?.full_name ||
-      user.user_metadata?.name ||
-      user.email?.split('@')[0] ||
-      'User';
+  if (user) {
+    const { data: profile } = await db
+      .from('profiles')
+      .select('full_name, email, is_admin')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    isAdm = Boolean(profile?.is_admin === true);
+    authorName = isAdm
+      ? 'DubLK'
+      : guestName ||
+        profile?.full_name?.trim() ||
+        user.user_metadata?.full_name ||
+        user.user_metadata?.name ||
+        user.email?.split('@')[0] ||
+        'User';
+  }
 
   const { data: comment, error } = await db
     .from('comments')
     .insert({
       movie_id: movieId,
       parent_id: parentId,
-      user_id: user.id,
+      user_id: user ? user.id : null,
       author_name: authorName,
       is_admin_reply: isAdm,
       content: rawContent,

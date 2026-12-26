@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS public.comments (
   id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
   movie_id UUID REFERENCES public.movies(id) ON DELETE CASCADE NOT NULL,
   parent_id UUID REFERENCES public.comments(id) ON DELETE CASCADE,
-  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+  user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE,
   author_name TEXT,
   is_admin_reply BOOLEAN DEFAULT false,
   content TEXT NOT NULL,
@@ -18,10 +18,11 @@ CREATE TABLE IF NOT EXISTS public.comments (
   updated_at TIMESTAMPTZ DEFAULT now()
 );
 
--- If table already existed from earlier migration, ensure new columns exist
+-- If table already existed from earlier migration, ensure new columns exist and user_id is nullable for guest comments
 ALTER TABLE public.comments
   ADD COLUMN IF NOT EXISTS parent_id UUID REFERENCES public.comments(id) ON DELETE CASCADE,
-  ADD COLUMN IF NOT EXISTS is_admin_reply BOOLEAN DEFAULT false;
+  ADD COLUMN IF NOT EXISTS is_admin_reply BOOLEAN DEFAULT false,
+  ALTER COLUMN user_id DROP NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_comments_movie_id ON public.comments(movie_id);
 CREATE INDEX IF NOT EXISTS idx_comments_parent_id ON public.comments(parent_id);

@@ -337,7 +337,7 @@ export default function WatchClient({ movie, isFreeMode }: WatchClientProps) {
               <span>Share</span>
             </button>
             <Link
-              href={`/download/movies/${movie.slug}`}
+              href={`/downloads?select=${encodeURIComponent(movie.slug)}`}
               className="relative inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-white text-xs sm:text-sm tracking-wide transition-all duration-300 bg-gradient-to-r from-[#FF1E56] via-[#FF0055] to-[#E60067] hover:from-[#FF0040] hover:via-[#E6004C] hover:to-[#CC005B] shadow-[0_4px_20px_rgba(255,30,86,0.35)] hover:shadow-[0_6px_25px_rgba(255,30,86,0.5)] hover:-translate-y-0.5 active:scale-[0.97] group"
             >
               <svg className="w-4 h-4 flex-shrink-0 transition-transform duration-300 group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">

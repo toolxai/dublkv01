@@ -140,7 +140,7 @@ export default function MovieDetailClient({ movie, relatedMovies, credits }: Mov
   };
 
   const handleDownload = () => {
-    router.push(`/download/movies/${movie.slug}`);
+    router.push(`/downloads?select=${encodeURIComponent(movie.slug)}`);
   };
 
   const formatRuntime = (mins: number) => {

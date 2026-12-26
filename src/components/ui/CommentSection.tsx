@@ -29,13 +29,21 @@ interface CommentSectionProps {
 }
 
 export default function CommentSection({ movieId }: CommentSectionProps) {
-  const { user, isAdmin, canMaintain, openAuthModal } = useAuth();
+  const { user, isAdmin, canMaintain } = useAuth();
   const { showToast } = useToast();
 
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [guestName, setGuestName] = useState('');
   const [content, setContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('dublk_guest_name');
+      if (saved) setGuestName(saved);
+    } catch {}
+  }, []);
 
   // Reply state
   const [replyingToId, setReplyingToId] = useState<string | null>(null);
@@ -46,6 +54,10 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const [editSubmitting, setEditSubmitting] = useState(false);
+
+  // Custom delete confirmation modal state
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const isMasterAdmin = Boolean(isAdmin || canMaintain);
 
@@ -96,20 +108,30 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) {
-      openAuthModal();
+    const trimmed = content.trim();
+    const trimmedName = guestName.trim();
+    if (!trimmed) return;
+    if (!user && !trimmedName) {
+      showToast('Please enter your name', 'error');
       return;
     }
 
-    const trimmed = content.trim();
-    if (!trimmed) return;
+    if (!user && trimmedName) {
+      try {
+        localStorage.setItem('dublk_guest_name', trimmedName);
+      } catch {}
+    }
 
     setSubmitting(true);
     try {
       const res = await fetch('/api/comments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ movieId, content: trimmed }),
+        body: JSON.stringify({
+          movieId,
+          content: trimmed,
+          authorName: !user ? trimmedName : undefined,
+        }),
       });
 
       const data = await res.json();
@@ -131,19 +153,31 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
   };
 
   const handleReplySubmit = async (parentId: string) => {
-    if (!user) {
-      openAuthModal();
+    const trimmed = replyText.trim();
+    const trimmedName = guestName.trim();
+    if (!trimmed) return;
+    if (!user && !trimmedName) {
+      showToast('Please enter your name', 'error');
       return;
     }
-    const trimmed = replyText.trim();
-    if (!trimmed) return;
+
+    if (!user && trimmedName) {
+      try {
+        localStorage.setItem('dublk_guest_name', trimmedName);
+      } catch {}
+    }
 
     setReplySubmitting(true);
     try {
       const res = await fetch('/api/comments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ movieId, parentId, content: trimmed }),
+        body: JSON.stringify({
+          movieId,
+          parentId,
+          content: trimmed,
+          authorName: !user ? trimmedName : undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -193,7 +227,7 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this comment?')) return;
+    setDeleting(true);
     try {
       const res = await fetch('/api/comments', {
         method: 'DELETE',
@@ -206,9 +240,12 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
         return;
       }
       setComments((prev) => prev.filter((c) => c.id !== id && c.parent_id !== id));
+      setConfirmDeleteId(null);
       showToast('Comment deleted', 'success');
     } catch {
       showToast('Failed to delete comment', 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -289,10 +326,6 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
               <button
                 type="button"
                 onClick={() => {
-                  if (!user) {
-                    openAuthModal();
-                    return;
-                  }
                   setReplyingToId(replyingToId === c.id ? null : c.id);
                   setReplyText('');
                 }}
@@ -315,7 +348,7 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleDelete(c.id)}
+                  onClick={() => setConfirmDeleteId(c.id)}
                   className="text-[11px] font-semibold text-red-400 hover:text-red-300 transition-colors"
                 >
                   Delete
@@ -340,40 +373,37 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
         </span>
       </div>
 
-      {/* Input Area */}
-      {user ? (
-        <form onSubmit={handleSubmit} className="space-y-2">
-          <textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder={isMasterAdmin ? 'Write a comment as DubLK...' : 'Write a comment...'}
-            rows={2}
-            maxLength={1000}
-            className="w-full px-3 py-2 rounded-xl bg-dark-950/90 border border-white/10 text-white text-xs placeholder-dark-400 focus:outline-none focus:border-brand-500/60 resize-none"
+      {/* Input Area (Guest Name + Comment, or Signed-in User/Admin) */}
+      <form onSubmit={handleSubmit} className="space-y-2">
+        {!user && (
+          <input
+            type="text"
+            value={guestName}
+            onChange={(e) => setGuestName(e.target.value)}
+            placeholder="Your Name"
+            maxLength={60}
+            className="w-full px-3 py-2 rounded-xl bg-dark-950/90 border border-white/10 text-white text-xs placeholder-dark-400 focus:outline-none focus:border-brand-500/60"
           />
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] text-dark-500">{content.length}/1000</span>
-            <button
-              type="submit"
-              disabled={submitting || !content.trim()}
-              className="px-4 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white text-xs font-bold transition-colors"
-            >
-              {submitting ? 'Posting...' : 'Post Comment'}
-            </button>
-          </div>
-        </form>
-      ) : (
-        <div className="p-3 rounded-xl bg-dark-950/80 border border-white/10 flex items-center justify-between gap-3">
-          <p className="text-xs text-dark-300">Sign in or sign up to leave a comment.</p>
+        )}
+        <textarea
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          placeholder={isMasterAdmin ? 'Write a comment as DubLK...' : 'Write a comment...'}
+          rows={2}
+          maxLength={1000}
+          className="w-full px-3 py-2 rounded-xl bg-dark-950/90 border border-white/10 text-white text-xs placeholder-dark-400 focus:outline-none focus:border-brand-500/60 resize-none"
+        />
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] text-dark-500">{content.length}/1000</span>
           <button
-            type="button"
-            onClick={() => openAuthModal()}
-            className="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold whitespace-nowrap transition-colors"
+            type="submit"
+            disabled={submitting || !content.trim() || (!user && !guestName.trim())}
+            className="px-4 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white text-xs font-bold transition-colors"
           >
-            Sign In
+            {submitting ? 'Posting...' : 'Post Comment'}
           </button>
         </div>
-      )}
+      </form>
 
       {/* Scrollable Comments List */}
       <div className="max-h-[300px] sm:max-h-[340px] overflow-y-auto space-y-2.5 pr-1">
@@ -393,6 +423,16 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
                 {/* Inline Reply Input */}
                 {replyingToId === c.id && (
                   <div className="ml-3 p-2.5 rounded-xl bg-dark-950/90 border border-brand-500/30 space-y-2">
+                    {!user && (
+                      <input
+                        type="text"
+                        value={guestName}
+                        onChange={(e) => setGuestName(e.target.value)}
+                        placeholder="Your Name"
+                        maxLength={60}
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-dark-900 border border-white/10 text-white text-xs placeholder-dark-400 focus:outline-none focus:border-brand-500"
+                      />
+                    )}
                     <textarea
                       value={replyText}
                       onChange={(e) => setReplyText(e.target.value)}
@@ -405,7 +445,7 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
                       <button
                         type="button"
                         onClick={() => handleReplySubmit(c.id)}
-                        disabled={replySubmitting || !replyText.trim()}
+                        disabled={replySubmitting || !replyText.trim() || (!user && !guestName.trim())}
                         className="px-3 py-1 rounded-md bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white text-[11px] font-bold"
                       >
                         {replySubmitting ? 'Replying...' : 'Post Reply'}
@@ -447,6 +487,42 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
           })
         )}
       </div>
+
+      {/* Custom In-Site Delete Confirmation Modal */}
+      {confirmDeleteId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/75 backdrop-blur-sm"
+            onClick={() => !deleting && setConfirmDeleteId(null)}
+          />
+          <div className="relative w-full max-w-xs rounded-2xl border border-white/10 bg-dark-900/95 backdrop-blur-xl shadow-2xl p-5 space-y-4 animate-scale-in">
+            <div className="space-y-1">
+              <h4 className="text-sm font-display font-bold text-white">Delete Comment?</h4>
+              <p className="text-xs text-dark-300">
+                Are you sure you want to delete this comment? This cannot be undone.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmDeleteId(null)}
+                className="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-dark-200 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => handleDelete(confirmDeleteId)}
+                className="px-4 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-50 text-xs font-bold text-white transition-colors"
+              >
+                {deleting ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

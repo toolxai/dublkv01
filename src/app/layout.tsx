@@ -9,6 +9,7 @@ import Footer from '@/components/ui/Footer';
 import AuthModal from '@/components/auth/AuthModal';
 import AuthCodeRedirect from '@/components/ui/AuthCodeRedirect';
 import CommunityModal from '@/components/ui/CommunityModal';
+import DownloadsReadyPopup from '@/components/ui/DownloadsReadyPopup';
 import SecurityProtection from '@/components/ui/SecurityProtection';
 import WinterOverlay from '@/components/ui/WinterOverlay';
 
@@ -98,6 +99,7 @@ export default function RootLayout({
             <Navbar />
             <AuthModal />
             <CommunityModal />
+            <DownloadsReadyPopup />
             <SecurityProtection />
             <WinterOverlay />
             <main className="flex-1 pb-20 md:pb-0">
