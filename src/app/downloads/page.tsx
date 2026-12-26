@@ -294,16 +294,16 @@ export default function DownloadsStorePage() {
             </h1>
             <div className="flex flex-wrap items-center gap-2 mt-2.5">
               <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] sm:text-xs text-dark-200 font-medium">
-                1 Movie / Ep <strong className="text-[#00ff73]">Rs. 50</strong>
+                1 Movie / Ep <strong className="text-[#00ff73]">LKR 50</strong>
               </span>
               <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] sm:text-xs text-dark-200 font-medium">
-                2 Items <strong className="text-[#00ff73]">Rs. 75</strong>
+                2 Items <strong className="text-[#00ff73]">LKR 75</strong>
               </span>
               <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] sm:text-xs text-dark-200 font-medium">
-                3 Items <strong className="text-[#00ff73]">Rs. 100</strong>
+                3 Items <strong className="text-[#00ff73]">LKR 100</strong>
               </span>
               <span className="px-2.5 py-1 rounded-lg bg-brand-500/15 border border-brand-500/30 text-[11px] sm:text-xs text-brand-200 font-semibold">
-                Each extra +Rs. 20
+                Each extra +LKR 20
               </span>
             </div>
           </div>
@@ -615,7 +615,7 @@ export default function DownloadsStorePage() {
                   {cart.length} {cart.length === 1 ? 'Item' : 'Items'}
                 </span>
                 <span className="text-base sm:text-lg font-display font-extrabold text-[#00ff73] transition-all">
-                  Rs. {totalPrice}
+                  LKR {totalPrice}
                 </span>
               </div>
               <p className="text-[11px] text-dark-300 truncate mt-0.5">
@@ -694,21 +694,39 @@ export default function DownloadsStorePage() {
             ) : (
               <>
                 <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                  <div>
-                    <h3 className="text-lg font-display font-bold text-white">
-                      Complete Payment - ගෙවීම සම්පූර්ණ කරන්න
-                    </h3>
-                    <p className="text-xs text-dark-400">
-                      {cart.length} {cart.length === 1 ? 'item' : 'items'} • Total:{' '}
-                      <span className="text-[#00ff73] font-bold">Rs. {totalPrice}</span>
-                    </p>
-                  </div>
+                  <h3 className="text-lg sm:text-xl font-display font-bold text-white">
+                    Complete Payment - ගෙවීම සම්පූර්ණ කරන්න
+                  </h3>
                   <button
                     onClick={() => !submitting && setShowCheckout(false)}
                     className="text-dark-400 hover:text-white text-lg font-bold"
                   >
                     ✕
                   </button>
+                </div>
+
+                {/* Clear Order Summary Box */}
+                <div className="p-4 rounded-xl bg-dark-800/80 border border-white/10 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-dark-300 uppercase tracking-wider">
+                      Selected Downloads ({cart.length})
+                    </span>
+                    <span className="text-lg sm:text-xl font-display font-extrabold text-[#00ff73]">
+                      Total: LKR {totalPrice}
+                    </span>
+                  </div>
+                  <div className="max-h-28 overflow-y-auto space-y-1 pr-1 border-t border-white/10 pt-2">
+                    {cart.map((item, idx) => (
+                      <div key={item.key} className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+                        <span className="text-white font-medium truncate">
+                          {idx + 1}. {item.title}
+                        </span>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-dark-300 uppercase flex-shrink-0">
+                          {item.type === 'tv_episode' ? 'TV Ep' : 'Movie'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Payment Method Selector */}
@@ -761,7 +779,7 @@ export default function DownloadsStorePage() {
                         ))}
                         <div className="flex justify-between text-xs gap-2 pt-1 border-t border-white/10">
                           <span className="text-dark-400">Amount to Pay:</span>
-                          <span className="font-extrabold text-[#00ff73]">Rs. {totalPrice}.00</span>
+                          <span className="font-extrabold text-[#00ff73]">LKR {totalPrice}.00</span>
                         </div>
                       </div>
                     </div>
@@ -796,7 +814,7 @@ export default function DownloadsStorePage() {
                   disabled={submitting || !paymentMethod || !proofFile}
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-brand-600 to-secondary-600 hover:opacity-95 disabled:opacity-40 text-white text-sm font-extrabold transition-all"
                 >
-                  {submitting ? 'Submitting Proof...' : `Submit Payment (Rs. ${totalPrice})`}
+                  {submitting ? 'Submitting Proof...' : `Submit Payment (LKR ${totalPrice})`}
                 </button>
               </>
             )}
@@ -835,7 +853,7 @@ export default function DownloadsStorePage() {
                   >
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-bold text-white">
-                        {order.item_count} {order.item_count === 1 ? 'item' : 'items'} • Rs. {order.total_amount}
+                        {order.item_count} {order.item_count === 1 ? 'item' : 'items'} • LKR {order.total_amount}
                       </span>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${

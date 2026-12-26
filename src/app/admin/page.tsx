@@ -1598,7 +1598,7 @@ export default function AdminPage() {
                               <span className="text-xs text-dark-400">({order.profiles.email})</span>
                             )}
                             <span className="px-2 py-0.5 rounded bg-brand-500/20 text-brand-300 text-xs font-bold">
-                              Rs. {order.total_amount} ({order.item_count} items)
+                              LKR {order.total_amount} ({order.item_count} items)
                             </span>
                             <span className="text-xs text-dark-400 uppercase">
                               • {order.payment_method.replace('_', ' ')}
