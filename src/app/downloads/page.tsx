@@ -134,6 +134,10 @@ export default function DownloadsStorePage() {
                   type: 'movie',
                 },
               ]);
+              setTimeout(() => {
+                const el = document.getElementById(`dl-card-${matchedMovie.movieId}`);
+                el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }, 150);
             } else {
               const matchedTV = loadedTV.find(
                 (s) => s.slug === selectParam || s.movieId === selectParam
@@ -141,6 +145,10 @@ export default function DownloadsStorePage() {
               if (matchedTV) {
                 setActiveTVSeries(matchedTV);
                 setSelectedSeasonIdx(0);
+                setTimeout(() => {
+                  const el = document.getElementById(`dl-card-${matchedTV.movieId}`);
+                  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }, 150);
               }
             }
           }
@@ -378,6 +386,7 @@ export default function DownloadsStorePage() {
                     return (
                       <button
                         key={item.key}
+                        id={`dl-card-${item.movieId}`}
                         type="button"
                         onClick={() =>
                           toggleCartItem({
@@ -449,6 +458,7 @@ export default function DownloadsStorePage() {
                     return (
                       <button
                         key={series.movieId}
+                        id={`dl-card-${series.movieId}`}
                         type="button"
                         onClick={() => {
                           setActiveTVSeries(series);
