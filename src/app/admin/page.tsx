@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/Toast';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
-import { timeAgo, formatCurrency } from '@/lib/utils';
+import { timeAgo, formatCurrency, formatDateTime } from '@/lib/utils';
 
 interface StreamServer {
   id?: string;
@@ -1618,6 +1618,9 @@ export default function AdminPage() {
                           <p className="text-xs text-dark-300 mt-1">
                             Items: {(order.items_snapshot || []).map((i) => `${i.title} (${i.film_id})`).join(', ')}
                           </p>
+                          <p className="text-[11px] text-dark-400 mt-1">
+                            🕒 {formatDateTime(order.created_at)}
+                          </p>
                         </div>
 
                         {order.status === 'pending' && (
@@ -1839,7 +1842,7 @@ export default function AdminPage() {
                             🎬 {c.movies.title}
                           </span>
                         )}
-                        <span className="text-xs text-dark-500">• {timeAgo(c.created_at)}</span>
+                        <span className="text-xs text-dark-500">• {timeAgo(c.created_at)} ({formatDateTime(c.created_at)})</span>
                       </div>
 
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1991,7 +1994,7 @@ export default function AdminPage() {
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-white truncate">{movie.title}</p>
                         <p className="text-xs text-dark-400 mt-0.5">
-                          {movie.release_year} • ⭐ {movie.rating?.toFixed(1)}
+                          {movie.release_year} • ⭐ {movie.rating?.toFixed(1)} • 🕒 {formatDateTime(movie.updated_at || movie.created_at)}
                         </p>
                       </div>
                     </div>
@@ -2215,7 +2218,7 @@ export default function AdminPage() {
                             </span>
                           </div>
                           <p className="text-xs text-dark-400 mt-1">
-                            {series.release_year} • ⭐ {series.rating?.toFixed(1)} • {numSeasons} Season{numSeasons > 1 ? 's' : ''}
+                            {series.release_year} • ⭐ {series.rating?.toFixed(1)} • {numSeasons} Season{numSeasons > 1 ? 's' : ''} • 🕒 {formatDateTime(series.updated_at || series.created_at)}
                           </p>
                         </div>
                       </div>
@@ -3187,7 +3190,7 @@ export default function AdminPage() {
                           </div>
 
                           <div className="flex items-center gap-3 text-xs text-dark-400 flex-wrap">
-                            <span>Registered: {u.created_at ? new Date(u.created_at).toLocaleDateString() : 'N/A'}</span>
+                            <span>Registered: {formatDateTime(u.created_at)}</span>
                             <span>•</span>
                             <span>Slips Uploaded: {purchasesList.length}</span>
                           </div>

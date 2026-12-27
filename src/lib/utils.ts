@@ -59,6 +59,22 @@ export function timeAgo(date: string | Date): string {
 }
 
 /**
+ * Format a timestamp with date and time (e.g., "Dec 27, 2026, 8:54 PM").
+ */
+export function formatDateTime(date?: string | Date | null): string {
+  if (!date) return 'N/A';
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return 'N/A';
+  return d.toLocaleString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+/**
  * Extract year from a string like "Avatar 2009" or "Harry Potter (2001)"
  */
 export function extractYearFromTitle(title: string): { cleanTitle: string; year: number | undefined } {
