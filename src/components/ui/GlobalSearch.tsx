@@ -34,7 +34,7 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<DBMovie[]>([]);
   const [loading, setLoading] = useState(false);
-  const debouncedQuery = useDebounce(query, 280);
+  const debouncedQuery = useDebounce(query, 400);
 
   // Focus input when opened
   useEffect(() => {
@@ -59,7 +59,7 @@ export default function GlobalSearch({ open, onClose }: GlobalSearchProps) {
 
   // Search against our OWN database movies only
   const search = useCallback(async (q: string) => {
-    if (!q.trim()) { setResults([]); return; }
+    if (q.trim().length < 2) { setResults([]); return; }
     setLoading(true);
     try {
       const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);

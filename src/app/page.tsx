@@ -7,14 +7,13 @@ import ComingSoonRow from '@/components/ui/ComingSoonRow';
 import MediaRow from '@/components/ui/MediaRow';
 import { HomePageSkeleton } from '@/components/ui/Skeleton';
 
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
+export const revalidate = 60;
 
 async function getMediaItems() {
   const supabase = createAdminClient();
   const { data: items, error } = await supabase
     .from('movies')
-    .select('*')
+    .select('id, title, slug, description, poster_url, backdrop_url, genres, rating, release_year, free_servers, created_at')
     .eq('is_published', true);
 
   if (error) {
@@ -22,10 +21,10 @@ async function getMediaItems() {
     return [];
   }
 
-  // Sort by latest update timestamp (falling back to creation date)
+  // Sort by latest creation/update timestamp
   const sorted = [...(items || [])].sort((a, b) => {
-    const timeA = new Date(a.updated_at || a.created_at).getTime();
-    const timeB = new Date(b.updated_at || b.created_at).getTime();
+    const timeA = new Date(a.created_at).getTime();
+    const timeB = new Date(b.created_at).getTime();
     return timeB - timeA;
   });
 

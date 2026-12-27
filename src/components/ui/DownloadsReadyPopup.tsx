@@ -44,8 +44,29 @@ export default function DownloadsReadyPopup() {
   useEffect(() => {
     checkOrders();
     if (!user?.id) return;
-    const interval = setInterval(checkOrders, 30000);
-    return () => clearInterval(interval);
+
+    let lastCheck = Date.now();
+    const COOLDOWN_MS = 60 * 1000;
+
+    const handleVisibility = () => {
+      if (!document.hidden && Date.now() - lastCheck >= COOLDOWN_MS) {
+        lastCheck = Date.now();
+        checkOrders();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    const interval = setInterval(() => {
+      if (!document.hidden) {
+        lastCheck = Date.now();
+        checkOrders();
+      }
+    }, 3 * 60 * 1000);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      clearInterval(interval);
+    };
   }, [checkOrders, user?.id]);
 
   const handleOpenDownloads = () => {
