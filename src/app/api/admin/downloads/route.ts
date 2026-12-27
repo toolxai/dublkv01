@@ -57,7 +57,7 @@ export async function GET() {
   const [mediaRes, invRes, ordersRes] = await Promise.all([
     db
       .from('movies')
-      .select('id, title, poster_url, release_year, free_servers, is_published, created_at')
+      .select('id, title, poster_url, release_year, free_servers, download_links, is_published, created_at')
       .order('created_at', { ascending: false }),
     db.from('download_inventory').select('id, film_id, movie_id, drive_url'),
     db
@@ -85,25 +85,31 @@ export async function GET() {
         const sNum = s.season_number || 1;
         for (const ep of s.episodes || []) {
           const key = `tv:${m.id}:s${sNum}:e${ep.episode_number}`;
+          const epLinks = Array.isArray(ep.download_links) ? ep.download_links : [];
+          const fallbackEpUrl = epLinks.find((l: any) => l?.url && l.url.trim() && l.url.trim() !== '#')?.url?.trim() || '';
           mediaItems.push({
             key,
             movieId: m.id,
             title: `${m.title} — S${sNum} E${ep.episode_number}`,
             type: 'tv_episode',
             release_year: m.release_year,
-            drive_url: driveByKey[key] || '',
+            drive_url: driveByKey[key] || fallbackEpUrl,
           });
         }
       }
     } else {
       const key = `movie:${m.id}`;
+      const topLinks = Array.isArray(m.download_links) ? m.download_links : [];
+      const freeLinks = Array.isArray(m.free_servers?.download_links) ? m.free_servers.download_links : [];
+      const allMovieLinks = topLinks.length > 0 ? topLinks : freeLinks;
+      const fallbackMovieUrl = allMovieLinks.find((l: any) => l?.url && l.url.trim() && l.url.trim() !== '#')?.url?.trim() || '';
       mediaItems.push({
         key,
         movieId: m.id,
         title: m.title,
         type: 'movie',
         release_year: m.release_year,
-        drive_url: driveByKey[key] || '',
+        drive_url: driveByKey[key] || fallbackMovieUrl,
       });
     }
   }

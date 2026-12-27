@@ -27,6 +27,33 @@ function getAuthClient() {
   );
 }
 
+function extractFallbackUrl(movie: any, filmId: string, type: string): string | null {
+  if (!movie) return null;
+
+  if (type === 'tv_episode' && filmId?.startsWith('tv:')) {
+    const match = filmId.match(/^tv:[^:]+:s(\d+):e(\d+)$/);
+    if (match) {
+      const sNum = parseInt(match[1], 10);
+      const eNum = parseInt(match[2], 10);
+      const seasons = Array.isArray(movie.free_servers?.seasons) ? movie.free_servers.seasons : [];
+      const season = seasons.find((s: any) => (s.season_number || 1) === sNum);
+      const ep = season?.episodes?.find((e: any) => e.episode_number === eNum);
+      const epLinks = Array.isArray(ep?.download_links) ? ep.download_links : [];
+      const valid = epLinks.find((l: any) => l?.url && l.url.trim() && l.url.trim() !== '#');
+      if (valid) return valid.url.trim();
+    }
+    return null;
+  }
+
+  const topLinks = Array.isArray(movie.download_links) ? movie.download_links : [];
+  const freeLinks = Array.isArray(movie.free_servers?.download_links)
+    ? movie.free_servers.download_links
+    : [];
+  const allLinks = topLinks.length > 0 ? topLinks : freeLinks;
+  const valid = allLinks.find((l: any) => l?.url && l.url.trim() && l.url.trim() !== '#');
+  return valid ? valid.url.trim() : null;
+}
+
 // GET - Fetch current user's download orders & attach secret drive_url ONLY for approved orders
 export async function GET() {
   const authClient = getAuthClient();
@@ -59,11 +86,32 @@ export async function GET() {
   if (approvedItemIds.size > 0) {
     const { data: inv } = await db
       .from('download_inventory')
-      .select('id, film_id, title, type, edition_notes, poster_url, drive_url')
+      .select('id, film_id, movie_id, title, type, edition_notes, poster_url, drive_url')
       .in('id', Array.from(approvedItemIds));
 
+    // Fetch linked movies so we can fall back to movies.download_links if drive_url is empty
+    const movieIds = Array.from(
+      new Set((inv || []).map((r: any) => r.movie_id).filter(Boolean))
+    );
+    const moviesMap: Record<string, any> = {};
+    if (movieIds.length > 0) {
+      const { data: linkedMovies } = await db
+        .from('movies')
+        .select('id, download_links, free_servers')
+        .in('id', movieIds);
+      for (const m of linkedMovies || []) {
+        moviesMap[m.id] = m;
+      }
+    }
+
     for (const row of inv || []) {
-      inventoryMap[row.id] = row;
+      const resolvedUrl =
+        row.drive_url?.trim() ||
+        extractFallbackUrl(moviesMap[row.movie_id], row.film_id, row.type);
+      inventoryMap[row.id] = {
+        ...row,
+        drive_url: resolvedUrl,
+      };
     }
   }
 
