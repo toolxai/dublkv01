@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 function getSupabaseClient() {
   const cookieStore = cookies();
@@ -61,7 +62,30 @@ export async function GET(request: NextRequest) {
     return timeB - timeA;
   });
 
-  return NextResponse.json({ movies: sorted });
+  // Enrich secret download links from download_inventory for Admin UI only
+  const adminDb = createAdminClient();
+  const { data: invRows } = await adminDb
+    .from('download_inventory')
+    .select('film_id, drive_url')
+    .not('drive_url', 'is', null);
+
+  const driveByFilmId: Record<string, string> = {};
+  for (const r of invRows || []) {
+    if (r.film_id && r.drive_url) driveByFilmId[r.film_id] = r.drive_url;
+  }
+
+  const enriched = sorted.map((m: any) => {
+    const secretUrl = driveByFilmId[`movie:${m.id}`];
+    if (secretUrl && (!Array.isArray(m.download_links) || m.download_links.length === 0)) {
+      return {
+        ...m,
+        download_links: [{ id: `inv-${m.id}`, quality: '1080p', label: 'Download Link', url: secretUrl }],
+      };
+    }
+    return m;
+  });
+
+  return NextResponse.json({ movies: enriched });
 }
 
 // POST - Add a new movie
@@ -161,13 +185,10 @@ export async function PATCH(request: NextRequest) {
   // Do NOT include updated_at in payload because updated_at column does not exist in movies table
   let payload: Record<string, any> = { ...updates, created_at: now };
 
+  // Save movie download_links secretly to download_inventory instead of public movies table
+  const incomingDownloadLinks = Array.isArray(updates.download_links) ? updates.download_links : null;
   if (updates.download_links !== undefined) {
-    if (payload.free_servers && typeof payload.free_servers === 'object' && !Array.isArray(payload.free_servers)) {
-      payload.free_servers = {
-        ...payload.free_servers,
-        download_links: updates.download_links,
-      };
-    }
+    payload.download_links = [];
   }
 
   let { data: movie, error } = await supabase
@@ -214,6 +235,29 @@ export async function PATCH(request: NextRequest) {
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  // Sync secret download link to download_inventory if provided
+  if (incomingDownloadLinks !== null && movie) {
+    const valid = incomingDownloadLinks.find(
+      (l: any) => l?.url && typeof l.url === 'string' && l.url.trim() && l.url.trim() !== '#'
+    );
+    const adminDb = createAdminClient();
+    await adminDb.from('download_inventory').upsert(
+      {
+        film_id: `movie:${movie.id}`,
+        movie_id: movie.id,
+        title: movie.title,
+        type: 'movie',
+        drive_url: valid ? valid.url.trim() : null,
+        is_active: true,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'film_id' }
+    );
+    if (valid) {
+      movie.download_links = incomingDownloadLinks;
+    }
   }
 
   return NextResponse.json({ movie });

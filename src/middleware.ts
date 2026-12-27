@@ -27,9 +27,13 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  // IMPORTANT: Do NOT insert logic between createServerClient and getUser().
-  // This refreshes the session cookies in production cleanly.
-  await supabase.auth.getUser();
+  // Only call getUser() if a Supabase auth cookie is present (avoids hitting Auth API for anonymous guests/bots)
+  const hasAuthCookie = request.cookies.getAll().some((c) => c.name.startsWith('sb-'));
+  if (hasAuthCookie) {
+    // IMPORTANT: Do NOT insert logic between createServerClient and getUser().
+    // This refreshes the session cookies in production cleanly.
+    await supabase.auth.getUser();
+  }
 
   return supabaseResponse;
 }
