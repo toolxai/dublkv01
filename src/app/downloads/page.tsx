@@ -565,13 +565,24 @@ export default function DownloadsStorePage() {
               </button>
             </div>
 
-            {/* Season Tabs + Select All Season Button */}
+            {/* Season Tabs + Select All Season / All Seasons Buttons */}
             {(() => {
               const currentSeason = activeTVSeries.seasons[selectedSeasonIdx];
               const seasonEpisodes = currentSeason?.episodes || [];
               const sNum = currentSeason?.season_number || 1;
               const allSeasonSelected =
                 seasonEpisodes.length > 0 && seasonEpisodes.every((ep) => isInCart(ep.key));
+
+              const allSeriesEpisodes = activeTVSeries.seasons.flatMap((s) =>
+                (s.episodes || []).map((ep) => ({
+                  key: ep.key,
+                  movieId: activeTVSeries.movieId,
+                  title: `${activeTVSeries.title} — S${s.season_number || 1} E${ep.episode_number}`,
+                  type: 'tv_episode' as const,
+                }))
+              );
+              const allSeriesSelected =
+                allSeriesEpisodes.length > 0 && allSeriesEpisodes.every((ep) => isInCart(ep.key));
 
               const toggleEntireSeason = () => {
                 if (seasonEpisodes.length === 0) return;
@@ -597,40 +608,80 @@ export default function DownloadsStorePage() {
                 }
               };
 
+              const toggleAllSeasons = () => {
+                if (allSeriesEpisodes.length === 0) return;
+                if (allSeriesSelected) {
+                  const allKeys = new Set(allSeriesEpisodes.map((ep) => ep.key));
+                  setCart((prev) => prev.filter((c) => !allKeys.has(c.key)));
+                } else {
+                  setCart((prev) => {
+                    const existing = new Set(prev.map((c) => c.key));
+                    const additions = allSeriesEpisodes.filter((ep) => !existing.has(ep.key));
+                    return [...prev, ...additions];
+                  });
+                }
+              };
+
               return (
                 <>
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="space-y-2">
                     <div className="flex gap-2 overflow-x-auto pb-1">
-                      {activeTVSeries.seasons.map((s, idx) => (
-                        <button
-                          key={s.season_number}
-                          onClick={() => setSelectedSeasonIdx(idx)}
-                          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
-                            selectedSeasonIdx === idx
-                              ? 'bg-secondary-600 text-white'
-                              : 'bg-white/5 text-dark-300 hover:bg-white/10'
-                          }`}
-                        >
-                          {s.name || `Season ${s.season_number}`}
-                        </button>
-                      ))}
+                      {activeTVSeries.seasons.map((s, idx) => {
+                        const sEps = s.episodes || [];
+                        const selectedInSeason = sEps.filter((ep) => isInCart(ep.key)).length;
+                        return (
+                          <button
+                            key={s.season_number}
+                            onClick={() => setSelectedSeasonIdx(idx)}
+                            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap flex items-center gap-1.5 ${
+                              selectedSeasonIdx === idx
+                                ? 'bg-secondary-600 text-white'
+                                : 'bg-white/5 text-dark-300 hover:bg-white/10'
+                            }`}
+                          >
+                            <span>{s.name || `Season ${s.season_number}`}</span>
+                            {selectedInSeason > 0 && (
+                              <span className="px-1.5 py-0.2 rounded bg-[#00ff73] text-black text-[10px] font-extrabold">
+                                {selectedInSeason}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
                     </div>
 
-                    {seasonEpisodes.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={toggleEntireSeason}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all whitespace-nowrap ${
-                          allSeasonSelected
-                            ? 'bg-[#00ff73]/15 border-[#00ff73] text-[#00ff73]'
-                            : 'bg-white/5 border-white/15 text-white hover:bg-white/10'
-                        }`}
-                      >
-                        {allSeasonSelected
-                          ? `✓ Deselect Season ${sNum}`
-                          : `+ Select All Season ${sNum} (${seasonEpisodes.length} Ep)`}
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {seasonEpisodes.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={toggleEntireSeason}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all whitespace-nowrap ${
+                            allSeasonSelected
+                              ? 'bg-[#00ff73]/15 border-[#00ff73] text-[#00ff73]'
+                              : 'bg-white/5 border-white/15 text-white hover:bg-white/10'
+                          }`}
+                        >
+                          {allSeasonSelected
+                            ? `✓ Deselect Season ${sNum}`
+                            : `+ Select All Season ${sNum} (${seasonEpisodes.length} Ep)`}
+                        </button>
+                      )}
+                      {activeTVSeries.seasons.length > 1 && allSeriesEpisodes.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={toggleAllSeasons}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all whitespace-nowrap ${
+                            allSeriesSelected
+                              ? 'bg-[#00ff73]/15 border-[#00ff73] text-[#00ff73]'
+                              : 'bg-brand-500/15 border-brand-500/35 text-brand-200 hover:bg-brand-500/25'
+                          }`}
+                        >
+                          {allSeriesSelected
+                            ? '✓ Deselect All Seasons'
+                            : `+ Select All Seasons (${allSeriesEpisodes.length} Ep)`}
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* Episodes List */}
