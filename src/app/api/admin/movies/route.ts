@@ -75,6 +75,25 @@ export async function GET(request: NextRequest) {
   }
 
   const enriched = sorted.map((m: any) => {
+    if (m.free_servers && !Array.isArray(m.free_servers) && m.free_servers.is_tv && Array.isArray(m.free_servers.seasons)) {
+      const enrichedSeasons = m.free_servers.seasons.map((s: any) => {
+        const sNum = s.season_number || 1;
+        const episodes = Array.isArray(s.episodes)
+          ? s.episodes.map((ep: any) => {
+              const secretEpUrl = driveByFilmId[`tv:${m.id}:s${sNum}:e${ep.episode_number}`];
+              if (secretEpUrl && (!Array.isArray(ep.download_links) || ep.download_links.length === 0)) {
+                return {
+                  ...ep,
+                  download_links: [{ id: `inv-${m.id}-s${sNum}-e${ep.episode_number}`, quality: '1080p', label: 'Download Link', url: secretEpUrl }],
+                };
+              }
+              return ep;
+            })
+          : [];
+        return { ...s, episodes };
+      });
+      return { ...m, free_servers: { ...m.free_servers, seasons: enrichedSeasons } };
+    }
     const secretUrl = driveByFilmId[`movie:${m.id}`];
     if (secretUrl && (!Array.isArray(m.download_links) || m.download_links.length === 0)) {
       return {
@@ -191,6 +210,30 @@ export async function PATCH(request: NextRequest) {
     payload.download_links = [];
   }
 
+  // Extract TV episode download_links before saving free_servers so paid links stay secret in download_inventory
+  const incomingTVSeasons =
+    updates.free_servers &&
+    !Array.isArray(updates.free_servers) &&
+    updates.free_servers.is_tv &&
+    Array.isArray(updates.free_servers.seasons)
+      ? updates.free_servers.seasons
+      : null;
+
+  if (incomingTVSeasons) {
+    payload.free_servers = {
+      ...updates.free_servers,
+      seasons: incomingTVSeasons.map((s: any) => ({
+        ...s,
+        episodes: Array.isArray(s.episodes)
+          ? s.episodes.map((ep: any) => {
+              const { download_links: _dl, ...rest } = ep;
+              return rest;
+            })
+          : [],
+      })),
+    };
+  }
+
   let { data: movie, error } = await supabase
     .from('movies')
     .update(payload)
@@ -258,6 +301,40 @@ export async function PATCH(request: NextRequest) {
     if (valid) {
       movie.download_links = incomingDownloadLinks;
     }
+  }
+
+  // Sync TV episode secret download links to download_inventory if provided
+  if (incomingTVSeasons && movie) {
+    const adminDb = createAdminClient();
+    const epUpserts: any[] = [];
+    const nowIso = new Date().toISOString();
+    for (const s of incomingTVSeasons) {
+      const sNum = s.season_number || 1;
+      for (const ep of s.episodes || []) {
+        const epLinks = Array.isArray(ep.download_links) ? ep.download_links : [];
+        const valid = epLinks.find(
+          (l: any) => l?.url && typeof l.url === 'string' && l.url.trim() && l.url.trim() !== '#'
+        );
+        if (epLinks.length > 0 || valid) {
+          epUpserts.push({
+            film_id: `tv:${movie.id}:s${sNum}:e${ep.episode_number}`,
+            movie_id: movie.id,
+            title: `${movie.title} — S${sNum} E${ep.episode_number}`,
+            type: 'tv_episode',
+            drive_url: valid ? valid.url.trim() : null,
+            is_active: true,
+            updated_at: nowIso,
+          });
+        }
+      }
+    }
+    if (epUpserts.length > 0) {
+      await adminDb.from('download_inventory').upsert(epUpserts, { onConflict: 'film_id' });
+    }
+    movie.free_servers = {
+      ...movie.free_servers,
+      seasons: incomingTVSeasons,
+    };
   }
 
   return NextResponse.json({ movie });

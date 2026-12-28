@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { calculateDownloadPrice } from '@/lib/download-pricing';
+import { calculateCartTotal } from '@/lib/download-pricing';
 
 function getAuthClient() {
   const cookieStore = cookies();
@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
     .map((i) => existingByKey.get(i.key))
     .filter((id): id is string => Boolean(id));
 
-  const totalAmount = calculateDownloadPrice(uniqueItems.length);
+  const totalAmount = calculateCartTotal(uniqueItems);
 
   const { data: order, error: insertErr } = await db
     .from('download_orders')

@@ -53,6 +53,7 @@ export default function TVSeriesDetailClient({ series, relatedSeries, credits }:
   const router = useRouter();
   const [watchMode, setWatchMode] = useState<'free' | 'vip' | false>(false);
   const [showPricing, setShowPricing] = useState(false);
+  const [showPlayLockedModal, setShowPlayLockedModal] = useState(false);
   const [hasVipAccess, setHasVipAccess] = useState(false);
 
   const tvData = series.free_servers || {};
@@ -102,7 +103,7 @@ export default function TVSeriesDetailClient({ series, relatedSeries, credits }:
   }, [user, series.id]);
 
   const handlePlayFree = () => {
-    setWatchMode('free');
+    setShowPlayLockedModal(true);
   };
 
   const handlePlayDataFree = () => {
@@ -200,13 +201,13 @@ export default function TVSeriesDetailClient({ series, relatedSeries, credits }:
               {/* Action buttons: Play & Download */}
               <div className="flex flex-row items-center gap-3 sm:gap-5 mt-6 w-full sm:w-auto">
 
-                {/* ── Play ── */}
+                {/* ── Play (Locked / Shadowed) ── */}
                 <button
                   onClick={handlePlayFree}
-                  className="relative flex-1 sm:flex-initial inline-flex items-center justify-center gap-2.5 min-w-[120px] sm:min-w-[160px] px-5 sm:px-7 py-3.5 sm:py-4 rounded-xl font-bold text-white transition-all duration-300 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-400 shadow-[0_4px_20px_rgba(16,185,129,0.35)] hover:shadow-[0_6px_25px_rgba(16,185,129,0.5)] hover:-translate-y-0.5 active:scale-[0.97] group"
+                  className="relative flex-1 sm:flex-initial inline-flex items-center justify-center gap-2.5 min-w-[120px] sm:min-w-[160px] px-5 sm:px-7 py-3.5 sm:py-4 rounded-xl font-bold text-dark-300 transition-all duration-300 bg-dark-800/80 border border-white/15 shadow-[0_6px_24px_rgba(0,0,0,0.65)] opacity-80 hover:opacity-100 hover:border-white/25 active:scale-[0.97] group"
                 >
-                  <svg className="w-5 h-5 sm:w-6 sm:h-6 flex-shrink-0 drop-shadow transition-transform duration-300 group-hover:scale-110" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+                  <svg className="w-5 h-5 sm:w-5 sm:h-5 flex-shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                   </svg>
                   <span className="whitespace-nowrap text-base sm:text-lg tracking-wide">Play</span>
                 </button>
@@ -308,6 +309,45 @@ export default function TVSeriesDetailClient({ series, relatedSeries, credits }:
         movieTitle={series.title}
         movieSlug={series.slug}
       />
+
+      {/* Play Locked Popup Notification */}
+      {showPlayLockedModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+            onClick={() => setShowPlayLockedModal(false)}
+          />
+          <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-dark-900/95 backdrop-blur-xl shadow-2xl p-6 text-center space-y-4 animate-scale-in">
+            <div className="w-12 h-12 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center mx-auto">
+              <svg className="w-6 h-6 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+            </div>
+            <p className="text-sm sm:text-base font-medium text-white leading-relaxed">
+              TV Series ඔන්ලයින් නැරඹීමේ පහසුකම යාවත්කාලින කරමින් පවතී.එතෙක් ඔබට Direct Download පහසුකම භාවිතා කළ හැක.
+            </p>
+            <div className="flex items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowPlayLockedModal(false)}
+                className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-dark-200 transition-all"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPlayLockedModal(false);
+                  handleDownload();
+                }}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FF1E56] to-[#E60067] hover:from-[#FF0040] hover:to-[#CC005B] text-xs font-bold text-white shadow-lg shadow-[#FF1E56]/30 transition-all"
+              >
+                Direct Download
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -145,6 +145,19 @@
   animation: fbLiveFloat 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes borderSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-border-spin {
+  animation: borderSpin 4s linear infinite;
+}
+
 /* Seasonal Winter Theme (Nov 30 - Jan 5): Real Ice Cracks, Frost & Snow Caps */
 html.winter-season button[class*="bg-gradient"].relative:not([data-no-frost])::before,
 html.winter-season a[class*="bg-gradient"].relative:not([data-no-frost])::before {

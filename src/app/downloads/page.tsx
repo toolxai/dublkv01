@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { createClient } from '@/lib/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/Toast';
-import { calculateDownloadPrice } from '@/lib/download-pricing';
+import { calculateCartTotal } from '@/lib/download-pricing';
 import { MovieGridSkeleton } from '@/components/ui/Skeleton';
 
 interface CartEntry {
@@ -85,7 +85,7 @@ export default function DownloadsStorePage() {
   const [tvSeries, setTvSeries] = useState<TVSeriesDownloadEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState<'all' | 'movie' | 'tv_series'>('all');
+  const [typeFilter, setTypeFilter] = useState<'movie' | 'tv_series'>('movie');
 
   // Cart items
   const [cart, setCart] = useState<CartEntry[]>([]);
@@ -143,6 +143,7 @@ export default function DownloadsStorePage() {
                 (s) => s.slug === selectParam || s.movieId === selectParam
               );
               if (matchedTV) {
+                setTypeFilter('tv_series');
                 setActiveTVSeries(matchedTV);
                 setSelectedSeasonIdx(0);
                 setTimeout(() => {
@@ -174,7 +175,7 @@ export default function DownloadsStorePage() {
     return q ? tvSeries.filter((s) => s.title.toLowerCase().includes(q)) : tvSeries;
   }, [tvSeries, search, typeFilter]);
 
-  const totalPrice = useMemo(() => calculateDownloadPrice(cart.length), [cart.length]);
+  const totalPrice = useMemo(() => calculateCartTotal(cart), [cart]);
 
   const isInCart = (key: string) => cart.some((c) => c.key === key);
 
@@ -300,19 +301,37 @@ export default function DownloadsStorePage() {
             <h1 className="text-2xl sm:text-4xl font-display font-bold text-white">
               Download Store
             </h1>
-            <div className="flex flex-wrap items-center gap-2 mt-2.5">
-              <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] sm:text-xs text-dark-200 font-medium">
-                1 Movie / Ep <strong className="text-[#00ff73]">LKR 50</strong>
-              </span>
-              <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] sm:text-xs text-dark-200 font-medium">
-                2 Items <strong className="text-[#00ff73]">LKR 75</strong>
-              </span>
-              <span className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] sm:text-xs text-dark-200 font-medium">
-                3 Items <strong className="text-[#00ff73]">LKR 100</strong>
-              </span>
-              <span className="px-2.5 py-1 rounded-lg bg-brand-500/15 border border-brand-500/30 text-[11px] sm:text-xs text-brand-200 font-semibold">
-                Each extra +LKR 20
-              </span>
+            <div className="flex flex-col gap-1.5 mt-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-dark-300 mr-1">🎬 Movies:</span>
+                <span className="px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-dark-200 font-medium">
+                  1 = <strong className="text-[#00ff73]">LKR 50</strong>
+                </span>
+                <span className="px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-dark-200 font-medium">
+                  2 = <strong className="text-[#00ff73]">LKR 75</strong>
+                </span>
+                <span className="px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-dark-200 font-medium">
+                  3 = <strong className="text-[#00ff73]">LKR 100</strong>
+                </span>
+                <span className="px-2 py-0.5 rounded-lg bg-brand-500/15 border border-brand-500/30 text-[11px] text-brand-200 font-semibold">
+                  Extra +LKR 20
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-dark-300 mr-1">📺 TV Episodes:</span>
+                <span className="px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-dark-200 font-medium">
+                  1 = <strong className="text-[#00ff73]">LKR 20</strong>
+                </span>
+                <span className="px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-dark-200 font-medium">
+                  2 = <strong className="text-[#00ff73]">LKR 30</strong>
+                </span>
+                <span className="px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-[11px] text-dark-200 font-medium">
+                  3 = <strong className="text-[#00ff73]">LKR 35</strong>
+                </span>
+                <span className="px-2 py-0.5 rounded-lg bg-secondary-500/15 border border-secondary-500/30 text-[11px] text-secondary-200 font-semibold">
+                  Extra +LKR 5
+                </span>
+              </div>
             </div>
           </div>
 
@@ -346,9 +365,8 @@ export default function DownloadsStorePage() {
 
           <div className="flex items-center gap-1.5 bg-white/5 p-1 rounded-xl border border-white/10 w-fit">
             {([
-              { id: 'all', label: 'All' },
-              { id: 'movie', label: 'Movies' },
-              { id: 'tv_series', label: 'TV Series' },
+              { id: 'movie', label: `Movies (${movies.length})` },
+              { id: 'tv_series', label: `TV Series (${tvSeries.length})` },
             ] as const).map((tab) => (
               <button
                 key={tab.id}
@@ -374,6 +392,74 @@ export default function DownloadsStorePage() {
           </div>
         ) : (
           <div className="space-y-8">
+            {/* TV Series Grid (shown first so TV Series aren't buried below 160+ movies) */}
+            {filteredTV.length > 0 && (
+              <div className="space-y-3">
+                <h2 className="text-sm font-bold text-dark-300 uppercase tracking-wider">
+                  📺 TV Series ({filteredTV.length})
+                </h2>
+                <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 gap-2.5 sm:gap-3">
+                  {filteredTV.map((series) => {
+                    const selectedEpCount = cart.filter(
+                      (c) => c.type === 'tv_episode' && c.movieId === series.movieId
+                    ).length;
+                    return (
+                      <button
+                        key={series.movieId}
+                        id={`dl-card-${series.movieId}`}
+                        type="button"
+                        onClick={() => {
+                          setActiveTVSeries(series);
+                          setSelectedSeasonIdx(0);
+                        }}
+                        className={`group text-left rounded-xl overflow-hidden border transition-all duration-200 flex flex-col ${
+                          selectedEpCount > 0
+                            ? 'border-[#00ff73] bg-[#00ff73]/10 ring-2 ring-[#00ff73]/40'
+                            : 'border-white/10 bg-dark-900/70 hover:border-secondary-400/50 hover:-translate-y-0.5'
+                        }`}
+                      >
+                        <div className="relative aspect-[2/3] w-full bg-dark-800 overflow-hidden">
+                          {series.poster_url ? (
+                            <Image
+                              src={series.poster_url}
+                              alt={series.title}
+                              fill
+                              sizes="(max-width: 640px) 33vw, (max-width: 1024px) 16vw, 12vw"
+                              className="object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center p-2 bg-gradient-to-br from-secondary-950 to-dark-900 text-center">
+                              <span className="text-[10px] font-bold text-dark-300 line-clamp-3">
+                                {series.title}
+                              </span>
+                            </div>
+                          )}
+                          <div
+                            className={`absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold shadow ${
+                              selectedEpCount > 0
+                                ? 'bg-[#00ff73] text-black'
+                                : 'bg-secondary-600/90 text-white'
+                            }`}
+                          >
+                            {selectedEpCount > 0 ? `${selectedEpCount} Ep` : 'Episodes'}
+                          </div>
+                        </div>
+
+                        <div className="p-2 space-y-0.5">
+                          <p className="text-[11px] font-semibold text-white line-clamp-2 leading-tight">
+                            {series.title}
+                          </p>
+                          <p className="text-[9px] text-secondary-300">
+                            {series.seasons.length} Season{series.seasons.length === 1 ? '' : 's'}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Movies Grid */}
             {filteredMovies.length > 0 && (
               <div className="space-y-3">
@@ -443,74 +529,6 @@ export default function DownloadsStorePage() {
                 </div>
               </div>
             )}
-
-            {/* TV Series Grid */}
-            {filteredTV.length > 0 && (
-              <div className="space-y-3">
-                <h2 className="text-sm font-bold text-dark-300 uppercase tracking-wider">
-                  📺 TV Series ({filteredTV.length})
-                </h2>
-                <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 gap-2.5 sm:gap-3">
-                  {filteredTV.map((series) => {
-                    const selectedEpCount = cart.filter(
-                      (c) => c.type === 'tv_episode' && c.movieId === series.movieId
-                    ).length;
-                    return (
-                      <button
-                        key={series.movieId}
-                        id={`dl-card-${series.movieId}`}
-                        type="button"
-                        onClick={() => {
-                          setActiveTVSeries(series);
-                          setSelectedSeasonIdx(0);
-                        }}
-                        className={`group text-left rounded-xl overflow-hidden border transition-all duration-200 flex flex-col ${
-                          selectedEpCount > 0
-                            ? 'border-[#00ff73] bg-[#00ff73]/10 ring-2 ring-[#00ff73]/40'
-                            : 'border-white/10 bg-dark-900/70 hover:border-secondary-400/50 hover:-translate-y-0.5'
-                        }`}
-                      >
-                        <div className="relative aspect-[2/3] w-full bg-dark-800 overflow-hidden">
-                          {series.poster_url ? (
-                            <Image
-                              src={series.poster_url}
-                              alt={series.title}
-                              fill
-                              sizes="(max-width: 640px) 33vw, (max-width: 1024px) 16vw, 12vw"
-                              className="object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center p-2 bg-gradient-to-br from-secondary-950 to-dark-900 text-center">
-                              <span className="text-[10px] font-bold text-dark-300 line-clamp-3">
-                                {series.title}
-                              </span>
-                            </div>
-                          )}
-                          <div
-                            className={`absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-extrabold shadow ${
-                              selectedEpCount > 0
-                                ? 'bg-[#00ff73] text-black'
-                                : 'bg-secondary-600/90 text-white'
-                            }`}
-                          >
-                            {selectedEpCount > 0 ? `${selectedEpCount} Ep` : 'Episodes'}
-                          </div>
-                        </div>
-
-                        <div className="p-2 space-y-0.5">
-                          <p className="text-[11px] font-semibold text-white line-clamp-2 leading-tight">
-                            {series.title}
-                          </p>
-                          <p className="text-[9px] text-secondary-300">
-                            {series.seasons.length} Season{series.seasons.length === 1 ? '' : 's'}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -522,7 +540,16 @@ export default function DownloadsStorePage() {
             className="absolute inset-0 bg-black/80 backdrop-blur-sm"
             onClick={() => setActiveTVSeries(null)}
           />
-          <div className="relative w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl border border-white/10 bg-dark-900/95 backdrop-blur-xl shadow-2xl p-6 space-y-4 animate-scale-in">
+          <div className="relative w-full max-w-lg rounded-2xl p-[2px] overflow-hidden shadow-2xl animate-scale-in">
+            {/* Animated Gradient Border Layer */}
+            <div
+              className="absolute inset-[-100%] animate-border-spin"
+              style={{
+                background:
+                  'conic-gradient(from 0deg, #9b5ff7, #38bdf8, #00ff73, #9b5ff7)',
+              }}
+            />
+            <div className="relative w-full max-h-[85vh] overflow-y-auto rounded-[14px] bg-dark-950/95 backdrop-blur-xl p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div>
                 <h3 className="text-lg font-display font-bold text-white">
@@ -538,64 +565,148 @@ export default function DownloadsStorePage() {
               </button>
             </div>
 
-            {/* Season Tabs */}
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {activeTVSeries.seasons.map((s, idx) => (
-                <button
-                  key={s.season_number}
-                  onClick={() => setSelectedSeasonIdx(idx)}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
-                    selectedSeasonIdx === idx
-                      ? 'bg-secondary-600 text-white'
-                      : 'bg-white/5 text-dark-300 hover:bg-white/10'
-                  }`}
-                >
-                  {s.name || `Season ${s.season_number}`}
-                </button>
-              ))}
-            </div>
+            {/* Season Tabs + Select All Season Button */}
+            {(() => {
+              const currentSeason = activeTVSeries.seasons[selectedSeasonIdx];
+              const seasonEpisodes = currentSeason?.episodes || [];
+              const sNum = currentSeason?.season_number || 1;
+              const allSeasonSelected =
+                seasonEpisodes.length > 0 && seasonEpisodes.every((ep) => isInCart(ep.key));
 
-            {/* Episodes List */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1">
-              {(activeTVSeries.seasons[selectedSeasonIdx]?.episodes || []).map((ep) => {
-                const sNum = activeTVSeries.seasons[selectedSeasonIdx]?.season_number || 1;
-                const fullTitle = `${activeTVSeries.title} — S${sNum} E${ep.episode_number}`;
-                const selected = isInCart(ep.key);
-                return (
-                  <button
-                    key={ep.key}
-                    onClick={() =>
-                      toggleCartItem({
-                        key: ep.key,
-                        movieId: activeTVSeries.movieId,
-                        title: fullTitle,
-                        type: 'tv_episode',
-                      })
+              const toggleEntireSeason = () => {
+                if (seasonEpisodes.length === 0) return;
+                if (allSeasonSelected) {
+                  const seasonKeys = new Set(seasonEpisodes.map((ep) => ep.key));
+                  setCart((prev) => prev.filter((c) => !seasonKeys.has(c.key)));
+                } else {
+                  setCart((prev) => {
+                    const existing = new Set(prev.map((c) => c.key));
+                    const additions: CartEntry[] = [];
+                    for (const ep of seasonEpisodes) {
+                      if (!existing.has(ep.key)) {
+                        additions.push({
+                          key: ep.key,
+                          movieId: activeTVSeries.movieId,
+                          title: `${activeTVSeries.title} — S${sNum} E${ep.episode_number}`,
+                          type: 'tv_episode',
+                        });
+                      }
                     }
-                    className={`p-2.5 rounded-xl border text-left transition-all ${
-                      selected
-                        ? 'bg-[#00ff73]/15 border-[#00ff73] text-white'
-                        : 'bg-dark-800/70 border-white/10 text-dark-200 hover:bg-white/5'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-bold">EP {ep.episode_number}</span>
-                      <span className="text-[10px] font-extrabold text-[#00ff73]">
-                        {selected ? '✓' : '+'}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                    return [...prev, ...additions];
+                  });
+                }
+              };
 
-            <div className="flex justify-end pt-2">
-              <button
-                onClick={() => setActiveTVSeries(null)}
-                className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold"
-              >
-                Done
-              </button>
+              return (
+                <>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {activeTVSeries.seasons.map((s, idx) => (
+                        <button
+                          key={s.season_number}
+                          onClick={() => setSelectedSeasonIdx(idx)}
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
+                            selectedSeasonIdx === idx
+                              ? 'bg-secondary-600 text-white'
+                              : 'bg-white/5 text-dark-300 hover:bg-white/10'
+                          }`}
+                        >
+                          {s.name || `Season ${s.season_number}`}
+                        </button>
+                      ))}
+                    </div>
+
+                    {seasonEpisodes.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={toggleEntireSeason}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all whitespace-nowrap ${
+                          allSeasonSelected
+                            ? 'bg-[#00ff73]/15 border-[#00ff73] text-[#00ff73]'
+                            : 'bg-white/5 border-white/15 text-white hover:bg-white/10'
+                        }`}
+                      >
+                        {allSeasonSelected
+                          ? `✓ Deselect Season ${sNum}`
+                          : `+ Select All Season ${sNum} (${seasonEpisodes.length} Ep)`}
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Episodes List */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-72 overflow-y-auto pr-1">
+                    {seasonEpisodes.map((ep) => {
+                      const fullTitle = `${activeTVSeries.title} — S${sNum} E${ep.episode_number}`;
+                      const selected = isInCart(ep.key);
+                      return (
+                        <button
+                          key={ep.key}
+                          onClick={() =>
+                            toggleCartItem({
+                              key: ep.key,
+                              movieId: activeTVSeries.movieId,
+                              title: fullTitle,
+                              type: 'tv_episode',
+                            })
+                          }
+                          className={`p-2.5 rounded-xl border text-left transition-all ${
+                            selected
+                              ? 'bg-[#00ff73]/15 border-[#00ff73] text-white'
+                              : 'bg-dark-800/70 border-white/10 text-dark-200 hover:bg-white/5'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-xs font-bold">EP {ep.episode_number}</span>
+                            <span className="text-[10px] font-extrabold text-[#00ff73]">
+                              {selected ? '✓' : '+'}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
+
+            <div className="flex items-center justify-between gap-3 pt-3 border-t border-white/10 flex-wrap">
+              <div className="flex items-center gap-2">
+                {cart.length > 0 ? (
+                  <>
+                    <span className="px-2.5 py-1 rounded-lg bg-brand-500/20 text-brand-300 text-xs font-extrabold">
+                      {cart.length} {cart.length === 1 ? 'Item' : 'Items'}
+                    </span>
+                    <span className="text-base font-extrabold text-[#00ff73]">
+                      LKR {totalPrice}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs text-dark-400">No episodes selected</span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTVSeries(null)}
+                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition-all"
+                >
+                  Done
+                </button>
+                {cart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTVSeries(null);
+                      handleBuyClick();
+                    }}
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-brand-600 to-secondary-600 hover:from-brand-500 hover:to-secondary-500 text-white text-xs font-extrabold shadow-lg shadow-brand-500/25 transition-all"
+                  >
+                    Buy Now
+                  </button>
+                )}
+              </div>
+            </div>
             </div>
           </div>
         </div>
@@ -604,7 +715,7 @@ export default function DownloadsStorePage() {
       {/* Animated Floating Bottom Cart Window */}
       <div
         className={`fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[94%] max-w-xl transition-all duration-300 ${
-          cart.length > 0
+          !activeTVSeries && cart.length > 0
             ? 'translate-y-0 opacity-100 pointer-events-auto'
             : 'translate-y-8 opacity-0 pointer-events-none'
         }`}

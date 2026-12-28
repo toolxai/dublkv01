@@ -201,8 +201,8 @@ export default function AdminPage() {
   const addMovieDownloadLink = (presetQuality?: string, presetLabel?: string) => {
     const newLink: DownloadLinkItem = {
       id: `dl-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      quality: presetQuality || '720p',
-      label: presetLabel || '720p Download link 1',
+      quality: presetQuality || '1080p',
+      label: presetLabel || 'Download Link',
       url: '',
     };
     setEditForm((prev) => ({
@@ -247,8 +247,8 @@ export default function AdminPage() {
     const currentLinks: DownloadLinkItem[] = ep.download_links || [];
     const newLink: DownloadLinkItem = {
       id: `dl-ep-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      quality: presetQuality || '720p',
-      label: presetLabel || '720p Download link 1',
+      quality: presetQuality || '1080p',
+      label: presetLabel || 'Download Link',
       url: '',
     };
     ep.download_links = [...currentLinks, newLink];
@@ -624,9 +624,7 @@ export default function AdminPage() {
       const defaultEpisodes: TVEpisode[] = Array.from({ length: 10 }, (_, i) => ({
         episode_number: i + 1,
         title: `Episode ${i + 1}`,
-        servers: [
-          { name: 'SERVER 1', input_type: 'url', url: `https://vidsrc.me/embed/tv/${selectedTmdb.id}/1/${i + 1}`, enabled: true },
-        ]
+        servers: [],
       }));
 
       freeServersPayload = {
@@ -2079,7 +2077,7 @@ export default function AdminPage() {
                           </label>
                           {(!editForm.download_links || editForm.download_links.length === 0) && (
                             <button
-                              onClick={() => addMovieDownloadLink('720p', 'Download Link')}
+                              onClick={() => addMovieDownloadLink('1080p', 'Download Link')}
                               className="px-3 py-1 text-xs rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/30 hover:bg-blue-500/30 font-medium"
                             >
                               + Add Download Link
@@ -2093,21 +2091,11 @@ export default function AdminPage() {
                           <div className="space-y-2.5">
                             {editForm.download_links.map((link, dlIdx) => (
                               <div key={link.id || dlIdx} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2.5 rounded-xl bg-dark-900 border border-white/5">
-                                <select
-                                  value={link.quality || '720p'}
-                                  onChange={(e) => updateMovieDownloadLink(dlIdx, 'quality', e.target.value)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-dark-800 border border-white/10 text-white text-xs font-bold"
-                                >
-                                  <option value="720p">720p</option>
-                                  <option value="1080p">1080p</option>
-                                  <option value="480p">480p</option>
-                                  <option value="4K">4K</option>
-                                </select>
                                 <input
                                   type="text"
                                   value={link.label}
                                   onChange={(e) => updateMovieDownloadLink(dlIdx, 'label', e.target.value)}
-                                  placeholder="Link Label (e.g. 720p Download link 1)"
+                                  placeholder="Link Label (e.g. Full HD Download)"
                                   className="px-3 py-1.5 rounded-lg bg-dark-800 border border-white/10 text-white text-xs sm:w-48 font-medium"
                                 />
                                 <input
@@ -2537,7 +2525,7 @@ export default function AdminPage() {
                         </label>
                         {(!tvEditForm.seasons[selectedSeasonIdx]?.episodes[selectedEpisodeIdx]?.download_links || tvEditForm.seasons[selectedSeasonIdx].episodes[selectedEpisodeIdx].download_links.length === 0) && (
                           <button
-                            onClick={() => addEpisodeDownloadLink(selectedSeasonIdx, selectedEpisodeIdx, '720p', 'Download Link')}
+                            onClick={() => addEpisodeDownloadLink(selectedSeasonIdx, selectedEpisodeIdx, '1080p', 'Download Link')}
                             className="px-3 py-1 text-xs rounded-lg bg-blue-500/20 text-blue-300 border border-blue-500/30 hover:bg-blue-500/30 font-medium"
                           >
                             + Add Download Link
@@ -2551,16 +2539,6 @@ export default function AdminPage() {
                         <div className="space-y-2">
                           {tvEditForm.seasons[selectedSeasonIdx].episodes[selectedEpisodeIdx].download_links.map((link, dlIdx) => (
                             <div key={link.id || dlIdx} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-xl bg-dark-800 border border-white/5">
-                              <select
-                                value={link.quality || '720p'}
-                                onChange={(e) => updateEpisodeDownloadLink(selectedSeasonIdx, selectedEpisodeIdx, dlIdx, 'quality', e.target.value)}
-                                className="px-2 py-1 rounded bg-dark-900 border border-white/10 text-white text-xs font-bold"
-                              >
-                                <option value="720p">720p</option>
-                                <option value="1080p">1080p</option>
-                                <option value="480p">480p</option>
-                                <option value="4K">4K</option>
-                              </select>
                               <input
                                 type="text"
                                 value={link.label}

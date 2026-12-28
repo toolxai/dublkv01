@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 // GET - Public list of published Movies & TV Series episodes for Paid Downloads (NEVER exposes drive_url)
 export async function GET() {
