@@ -173,6 +173,21 @@ export default function AdminPage() {
   const [comingSoonSearch, setComingSoonSearch] = useState('');
   const [editingCSId, setEditingCSId] = useState<string | null>(null);
   const [csTmdbSearch, setCsTmdbSearch] = useState('');
+  const [confirmModal, setConfirmModal] = useState<{
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    onConfirm: () => void;
+  } | null>(null);
+
+  const openConfirm = (
+    title: string,
+    message: string,
+    onConfirm: () => void,
+    confirmLabel = 'Delete'
+  ) => {
+    setConfirmModal({ title, message, confirmLabel, onConfirm });
+  };
   const [csTmdbResults, setCsTmdbResults] = useState<any[]>([]);
   const [csTmdbLoading, setCsTmdbLoading] = useState(false);
   const [csForm, setCsForm] = useState<{
@@ -554,28 +569,33 @@ export default function AdminPage() {
     }
   };
 
-  const handleDeleteUserAccount = async (userId: string, userEmail: string) => {
-    if (!window.confirm(`Are you sure you want to permanently delete user "${userEmail}"? This action cannot be undone.`)) return;
-    setActionLoading(`delete-user-${userId}`);
-    try {
-      const res = await fetch('/api/admin/users', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetUserId: userId }),
-      });
-      if (res.ok) {
-        setUsers((prev) => prev.filter((u) => u.id !== userId));
-        setPurchases((prev) => prev.filter((p) => p.user_id !== userId));
-        showToast('User account deleted successfully', 'success');
-      } else {
-        const { error } = await res.json();
-        showToast(`Delete user failed: ${error}`, 'error');
+  const handleDeleteUserAccount = (userId: string, userEmail: string) => {
+    openConfirm(
+      'Delete User Account',
+      `Are you sure you want to permanently delete user "${userEmail}"? This action cannot be undone.`,
+      async () => {
+        setActionLoading(`delete-user-${userId}`);
+        try {
+          const res = await fetch('/api/admin/users', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ targetUserId: userId }),
+          });
+          if (res.ok) {
+            setUsers((prev) => prev.filter((u) => u.id !== userId));
+            setPurchases((prev) => prev.filter((p) => p.user_id !== userId));
+            showToast('User account deleted successfully', 'success');
+          } else {
+            const { error } = await res.json();
+            showToast(`Delete user failed: ${error}`, 'error');
+          }
+        } catch (err: any) {
+          showToast(`Delete error: ${err.message}`, 'error');
+        } finally {
+          setActionLoading(null);
+        }
       }
-    } catch (err: any) {
-      showToast(`Delete error: ${err.message}`, 'error');
-    } finally {
-      setActionLoading(null);
-    }
+    );
   };
 
   // Search TMDB
@@ -872,20 +892,24 @@ export default function AdminPage() {
       return;
     }
     const seasonName = tvEditForm.seasons[seasonIdx]?.name || `Season ${seasonIdx + 1}`;
-    if (!confirm(`Are you sure you want to delete ${seasonName} and all its episodes?`)) return;
+    openConfirm(
+      'Delete Season',
+      `Are you sure you want to delete ${seasonName} and all its episodes?`,
+      () => {
+        const updatedSeasons = tvEditForm.seasons
+          .filter((_, i) => i !== seasonIdx)
+          .map((s, i) => ({
+            ...s,
+            season_number: i + 1,
+            name: `SEASON ${i + 1}`,
+          }));
 
-    const updatedSeasons = tvEditForm.seasons
-      .filter((_, i) => i !== seasonIdx)
-      .map((s, i) => ({
-        ...s,
-        season_number: i + 1,
-        name: `SEASON ${i + 1}`,
-      }));
-
-    setTvEditForm({ ...tvEditForm, seasons: updatedSeasons });
-    setSelectedSeasonIdx(Math.max(0, seasonIdx - 1));
-    setSelectedEpisodeIdx(0);
-    showToast(`${seasonName} deleted`, 'success');
+        setTvEditForm({ ...tvEditForm, seasons: updatedSeasons });
+        setSelectedSeasonIdx(Math.max(0, seasonIdx - 1));
+        setSelectedEpisodeIdx(0);
+        showToast(`${seasonName} deleted`, 'success');
+      }
+    );
   };
 
   const handleDeleteEpisode = (epIdx: number) => {
@@ -895,20 +919,24 @@ export default function AdminPage() {
       return;
     }
     const epNum = currSeason.episodes[epIdx]?.episode_number || epIdx + 1;
-    if (!confirm(`Are you sure you want to delete Episode ${epNum}?`)) return;
-
-    const updatedEpisodes = currSeason.episodes
-      .filter((_, i) => i !== epIdx)
-      .map((ep, i) => ({
-        ...ep,
-        episode_number: i + 1,
-        title: `Episode ${i + 1}`,
-      }));
-    const seasons = [...tvEditForm.seasons];
-    seasons[selectedSeasonIdx].episodes = updatedEpisodes;
-    setTvEditForm({ ...tvEditForm, seasons });
-    setSelectedEpisodeIdx(Math.max(0, epIdx - 1));
-    showToast(`Episode ${epNum} deleted`, 'success');
+    openConfirm(
+      'Delete Episode',
+      `Are you sure you want to delete Episode ${epNum}?`,
+      () => {
+        const updatedEpisodes = currSeason.episodes
+          .filter((_, i) => i !== epIdx)
+          .map((ep, i) => ({
+            ...ep,
+            episode_number: i + 1,
+            title: `Episode ${i + 1}`,
+          }));
+        const seasons = [...tvEditForm.seasons];
+        seasons[selectedSeasonIdx].episodes = updatedEpisodes;
+        setTvEditForm({ ...tvEditForm, seasons });
+        setSelectedEpisodeIdx(Math.max(0, epIdx - 1));
+        showToast(`Episode ${epNum} deleted`, 'success');
+      }
+    );
   };
 
   const addTVEpisodeServer = (seasonIdx: number, epIdx: number, type: 'free' | 'vip', providerName?: string) => {
@@ -1063,27 +1091,32 @@ export default function AdminPage() {
     }
   };
 
-  const handleDeleteItem = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this title? This action cannot be undone.')) return;
-    setActionLoading(id);
-    try {
-      const res = await fetch('/api/admin/movies', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
-      });
-      if (res.ok) {
-        setMovies((prev) => prev.filter((m) => m.id !== id));
-        showToast('Item deleted successfully', 'success');
-      } else {
-        const { error } = await res.json();
-        showToast(`Delete failed: ${error}`, 'error');
+  const handleDeleteItem = (id: string) => {
+    openConfirm(
+      'Delete Title',
+      'Are you sure you want to delete this title? This action cannot be undone.',
+      async () => {
+        setActionLoading(id);
+        try {
+          const res = await fetch('/api/admin/movies', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id }),
+          });
+          if (res.ok) {
+            setMovies((prev) => prev.filter((m) => m.id !== id));
+            showToast('Item deleted successfully', 'success');
+          } else {
+            const { error } = await res.json();
+            showToast(`Delete failed: ${error}`, 'error');
+          }
+        } catch (err: any) {
+          showToast(`Delete error: ${err.message}`, 'error');
+        } finally {
+          setActionLoading(null);
+        }
       }
-    } catch (err: any) {
-      showToast(`Delete error: ${err.message}`, 'error');
-    } finally {
-      setActionLoading(null);
-    }
+    );
   };
 
   // Coming Soon Handlers
@@ -1227,27 +1260,32 @@ export default function AdminPage() {
     }
   };
 
-  const handleDeleteComingSoon = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this Coming Soon item?')) return;
-    setActionLoading(`cs-delete-${id}`);
-    try {
-      const res = await fetch('/api/admin/coming-soon', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
-      });
-      if (res.ok) {
-        setComingSoonList((prev) => prev.filter((item) => item.id !== id));
-        showToast('Coming Soon item deleted', 'success');
-      } else {
-        const { error } = await res.json();
-        showToast(`Delete failed: ${error}`, 'error');
+  const handleDeleteComingSoon = (id: string) => {
+    openConfirm(
+      'Delete Coming Soon Item',
+      'Are you sure you want to delete this Coming Soon item?',
+      async () => {
+        setActionLoading(`cs-delete-${id}`);
+        try {
+          const res = await fetch('/api/admin/coming-soon', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id }),
+          });
+          if (res.ok) {
+            setComingSoonList((prev) => prev.filter((item) => item.id !== id));
+            showToast('Coming Soon item deleted', 'success');
+          } else {
+            const { error } = await res.json();
+            showToast(`Delete failed: ${error}`, 'error');
+          }
+        } catch (err: any) {
+          showToast(`Delete error: ${err.message}`, 'error');
+        } finally {
+          setActionLoading(null);
+        }
       }
-    } catch (err: any) {
-      showToast(`Delete error: ${err.message}`, 'error');
-    } finally {
-      setActionLoading(null);
-    }
+    );
   };
 
   const handleSaveCommentEdit = async (id: string) => {
@@ -1309,31 +1347,36 @@ export default function AdminPage() {
     }
   };
 
-  const handleDeleteComment = async (id: string) => {
-    if (!confirm('Delete this comment?')) return;
-    setActionLoading(`cmt-del-${id}`);
-    try {
-      const res = await fetch('/api/admin/comments', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
-      });
-      if (res.ok) {
-        setCommentsList((prev) => {
-          const next = prev.filter((c) => c.id !== id);
-          setUnreadCommentsCount(next.filter((c) => !c.is_read).length);
-          return next;
-        });
-        showToast('Comment deleted', 'success');
-      } else {
-        const { error } = await res.json();
-        showToast(error || 'Failed to delete comment', 'error');
+  const handleDeleteComment = (id: string) => {
+    openConfirm(
+      'Delete Comment',
+      'Are you sure you want to delete this comment?',
+      async () => {
+        setActionLoading(`cmt-del-${id}`);
+        try {
+          const res = await fetch('/api/admin/comments', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id }),
+          });
+          if (res.ok) {
+            setCommentsList((prev) => {
+              const next = prev.filter((c) => c.id !== id);
+              setUnreadCommentsCount(next.filter((c) => !c.is_read).length);
+              return next;
+            });
+            showToast('Comment deleted', 'success');
+          } else {
+            const { error } = await res.json();
+            showToast(error || 'Failed to delete comment', 'error');
+          }
+        } catch {
+          showToast('Failed to delete comment', 'error');
+        } finally {
+          setActionLoading(null);
+        }
       }
-    } catch {
-      showToast('Failed to delete comment', 'error');
-    } finally {
-      setActionLoading(null);
-    }
+    );
   };
 
   const handleMarkAllCommentsRead = async () => {
@@ -3474,6 +3517,51 @@ export default function AdminPage() {
                   </button>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* Custom Site-Themed Confirm Modal */}
+        {confirmModal && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+            <div
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setConfirmModal(null)}
+            />
+            <div className="relative w-full max-w-sm rounded-2xl border border-white/10 bg-dark-900/95 backdrop-blur-xl shadow-2xl p-6 space-y-4 animate-scale-in">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center flex-shrink-0">
+                  <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 className="text-base font-display font-bold text-white">{confirmModal.title}</h3>
+                </div>
+              </div>
+              <p className="text-xs sm:text-sm text-dark-300 leading-relaxed">
+                {confirmModal.message}
+              </p>
+              <div className="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmModal(null)}
+                  className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-dark-200 transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const fn = confirmModal.onConfirm;
+                    setConfirmModal(null);
+                    fn();
+                  }}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-xs font-bold text-white shadow-lg shadow-red-600/25 transition-all"
+                >
+                  {confirmModal.confirmLabel || 'Delete'}
+                </button>
+              </div>
             </div>
           </div>
         )}
