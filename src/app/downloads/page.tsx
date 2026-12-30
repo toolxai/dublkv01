@@ -1001,107 +1001,148 @@ export default function DownloadsStorePage() {
             className="absolute inset-0 bg-black/80 backdrop-blur-sm"
             onClick={() => setShowMyOrders(false)}
           />
-          <div className="relative w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl border border-white/10 bg-dark-900/95 backdrop-blur-xl shadow-2xl p-6 space-y-4 animate-scale-in">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <h3 className="text-lg font-display font-bold text-white">📂 My Downloads</h3>
+          <div className="relative w-full max-w-lg max-h-[85vh] flex flex-col rounded-2xl border border-white/10 bg-dark-950/95 backdrop-blur-xl shadow-2xl overflow-hidden animate-scale-in">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-dark-900/70">
+              <div>
+                <h3 className="text-lg font-display font-bold text-white flex items-center gap-2">
+                  <span>📂</span> My Downloads
+                </h3>
+                <p className="text-[11px] text-dark-400 mt-0.5">
+                  ඔබගේ ඇණවුම් සහ Download Links
+                </p>
+              </div>
               <button
                 onClick={() => setShowMyOrders(false)}
-                className="text-dark-400 hover:text-white text-lg font-bold"
+                className="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-dark-300 hover:text-white text-sm font-bold transition-colors"
               >
                 ✕
               </button>
             </div>
 
-            {loadingOrders ? (
-              <p className="text-xs text-dark-400 py-8 text-center">Loading your orders...</p>
-            ) : myOrders.length === 0 ? (
-              <p className="text-xs text-dark-400 py-8 text-center">No download orders yet.</p>
-            ) : (
-              <div className="space-y-3">
-                {myOrders.map((order) => (
-                  <div
-                    key={order.id}
-                    className="p-3.5 rounded-xl bg-dark-800/80 border border-white/10 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-white">
-                        {order.item_count} {order.item_count === 1 ? 'item' : 'items'} • LKR {order.total_amount}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                          order.status === 'approved'
-                            ? 'bg-[#00ff73]/20 text-[#00ff73]'
-                            : order.status === 'rejected'
-                            ? 'bg-red-500/20 text-red-400'
-                            : 'bg-amber-500/20 text-amber-300'
-                        }`}
-                      >
-                        {order.status}
-                      </span>
-                    </div>
+            {/* Scrollable Orders List */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-3.5">
+              {loadingOrders ? (
+                <div className="py-10 text-center space-y-2">
+                  <div className="w-6 h-6 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs text-dark-400">Loading your orders...</p>
+                </div>
+              ) : myOrders.length === 0 ? (
+                <div className="py-10 text-center space-y-1">
+                  <p className="text-sm font-semibold text-dark-200">No download orders yet</p>
+                  <p className="text-xs text-dark-400">Select movies or TV series to get started.</p>
+                </div>
+              ) : (
+                myOrders.map((order) => {
+                  const formattedDate = order.created_at
+                    ? new Date(order.created_at).toLocaleString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })
+                    : null;
 
-                    {order.status === 'approved' && order.download_links?.length > 0 ? (
-                      <div className="space-y-1.5">
-                        {order.download_links.map((dl: any) => (
-                          <div
-                            key={dl.id}
-                            className="flex items-center justify-between gap-2 p-2 rounded-lg bg-dark-900/80"
-                          >
-                            <span className="text-xs text-dark-200 truncate">{dl.title}</span>
-                            {dl.drive_url ? (
-                              <a
-                                href={dl.drive_url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-2.5 py-1 rounded-lg bg-[#00ff73] text-black text-[11px] font-extrabold whitespace-nowrap"
-                              >
-                                Download ↗
-                              </a>
-                            ) : (
-                              <span className="text-[11px] text-amber-400">
-                                Generating link...
-                              </span>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="space-y-2">
-                        <p className="text-[11px] text-dark-300">
-                          {(order.items_snapshot || []).map((s: any) => s.title).join(', ')}
-                        </p>
-                        {order.status === 'pending' && (
-                          <div className="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <span className="text-[11px] text-amber-300 font-medium">
-                              ⏳ Payment processing and generating download links...
+                  return (
+                    <div
+                      key={order.id}
+                      className="rounded-2xl bg-dark-900/80 border border-white/10 overflow-hidden"
+                    >
+                      {/* Card Top Bar */}
+                      <div className="px-4 py-3 bg-white/[0.02] border-b border-white/5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-extrabold text-white">
+                              {order.item_count} {order.item_count === 1 ? 'Item' : 'Items'}
                             </span>
-                            <a
-                              href="https://t.me/DubLK00"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#229ED9]/20 text-[#38bdf8] border border-[#229ED9]/30 hover:bg-[#229ED9]/30 text-[11px] font-bold whitespace-nowrap w-fit"
-                            >
-                              Need Support (Telegram) ↗
-                            </a>
+                            <span className="text-dark-600">•</span>
+                            <span className="text-xs font-extrabold text-[#00ff73]">
+                              LKR {order.total_amount}
+                            </span>
+                          </div>
+                          {formattedDate && (
+                            <p className="text-[10px] text-dark-400 mt-0.5">{formattedDate}</p>
+                          )}
+                        </div>
+
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider flex-shrink-0 border ${
+                            order.status === 'approved'
+                              ? 'bg-[#00ff73]/15 text-[#00ff73] border-[#00ff73]/30'
+                              : order.status === 'rejected'
+                              ? 'bg-red-500/15 text-red-400 border-red-500/30'
+                              : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                          }`}
+                        >
+                          {order.status === 'approved'
+                            ? '✓ Approved'
+                            : order.status === 'rejected'
+                            ? '✕ Rejected'
+                            : '⏳ Pending'}
+                        </span>
+                      </div>
+
+                      {/* Card Body */}
+                      <div className="p-4 space-y-3">
+                        {order.status === 'approved' && order.download_links?.length > 0 ? (
+                          <div className="space-y-1.5">
+                            {order.download_links.map((dl: any) => (
+                              <div
+                                key={dl.id}
+                                className="flex items-center justify-between gap-3 px-3 py-2 rounded-xl bg-dark-950/70 border border-white/5"
+                              >
+                                <span className="text-xs font-medium text-dark-100 truncate">
+                                  {dl.title}
+                                </span>
+                                {dl.drive_url ? (
+                                  <a
+                                    href={dl.drive_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-3 py-1 rounded-lg bg-[#00ff73] hover:bg-[#00e667] text-black text-[11px] font-extrabold whitespace-nowrap transition-colors"
+                                  >
+                                    Download ↗
+                                  </a>
+                                ) : (
+                                  <span className="text-[11px] text-amber-400 font-medium whitespace-nowrap">
+                                    Generating link...
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            <p className="text-xs text-dark-200 leading-relaxed">
+                              {(order.items_snapshot || []).map((s: any) => s.title).join(', ')}
+                            </p>
+                            {order.status === 'pending' && (
+                              <div className="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-300 font-medium">
+                                ⏳ ගෙවීම පරීක්ෂා කරමින් පවතී — Approve වූ පසු Download links මෙහි පෙන්වනු ඇත.
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
-                    )}
-                  </div>
-                ))}
-                <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs">
-                  <span className="text-dark-400">Need help with your download?</span>
-                  <a
-                    href="https://t.me/DubLK00"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#229ED9]/20 text-[#38bdf8] border border-[#229ED9]/30 hover:bg-[#229ED9]/30 font-bold"
-                  >
-                    Contact Telegram Support ↗
-                  </a>
-                </div>
-              </div>
-            )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-5 py-3.5 border-t border-white/10 bg-dark-900/70 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+              <span className="text-xs text-dark-400">ගැටලුවක් තිබේද?</span>
+              <a
+                href="https://t.me/DubLK00"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#229ED9]/20 hover:bg-[#229ED9]/30 border border-[#229ED9]/35 text-[#38bdf8] text-xs font-bold transition-all"
+              >
+                <span>💬</span>
+                <span>Telegram හරහා සහය ලබාගන්න ↗</span>
+              </a>
+            </div>
           </div>
         </div>
       )}

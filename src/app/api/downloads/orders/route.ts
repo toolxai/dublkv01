@@ -3,6 +3,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { calculateCartTotal } from '@/lib/download-pricing';
+import { publishOrder, toBotOrderId } from '@/lib/dublk-bot';
 
 function getAuthClient() {
   const cookieStore = cookies();
@@ -138,6 +139,26 @@ export async function POST(request: NextRequest) {
 
   if (insertErr) {
     return NextResponse.json({ error: insertErr.message }, { status: 500 });
+  }
+
+  // Non-blocking Telegram Bot V2 notification (payment_submitted)
+  if (order?.id && process.env.DUBLK_BOT_API_SECRET) {
+    try {
+      const botOrderId = toBotOrderId(order.id);
+      await publishOrder({
+        order_id: botOrderId,
+        event_id: `evt_${botOrderId}_v1`,
+        version: 1,
+        status: 'payment_submitted',
+        amount_minor: Math.round(Number(order.total_amount || totalAmount) * 100),
+        currency: 'LKR',
+      });
+    } catch (botErr: any) {
+      // 403 is expected while Worker is in test-only mode; never block website order creation
+      if (botErr?.status !== 403) {
+        console.warn('[api/downloads/orders] bot publishOrder failed:', botErr?.message);
+      }
+    }
   }
 
   return NextResponse.json({ order });

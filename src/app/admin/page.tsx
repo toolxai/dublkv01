@@ -1464,6 +1464,38 @@ export default function AdminPage() {
     setActionLoading(null);
   };
 
+  const handleRevokeDownloadOrder = (orderId: string) => {
+    openConfirm(
+      'Revoke Download Access',
+      'Are you sure you want to revoke download access for this approved order? The user will no longer see the download links.',
+      async () => {
+        setActionLoading(`dl-order-${orderId}`);
+        try {
+          const res = await fetch('/api/admin/downloads', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderId, action: 'revoke' }),
+          });
+          if (res.ok) {
+            const { order: updated } = await res.json();
+            setDownloadOrders((prev) =>
+              prev.map((o) => (o.id === orderId ? updated : o))
+            );
+            showToast('Download access revoked', 'info');
+          } else {
+            const { error } = await res.json();
+            showToast(error || 'Failed to revoke order', 'error');
+          }
+        } catch {
+          showToast('Failed to revoke order', 'error');
+        } finally {
+          setActionLoading(null);
+        }
+      },
+      'Revoke'
+    );
+  };
+
   const handleSaveDlDriveUrl = async (item: DownloadInventoryItem) => {
     setActionLoading(`dl-save-${item.key}`);
     try {
@@ -1679,6 +1711,18 @@ export default function AdminPage() {
                               className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-400 text-xs font-bold hover:bg-red-500/30"
                             >
                               ✕ Reject
+                            </button>
+                          </div>
+                        )}
+
+                        {order.status === 'approved' && (
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <button
+                              onClick={() => handleRevokeDownloadOrder(order.id)}
+                              disabled={actionLoading === `dl-order-${order.id}`}
+                              className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-bold hover:bg-red-500/30"
+                            >
+                              {actionLoading === `dl-order-${order.id}` ? 'Revoking...' : '🚫 Revoke Access'}
                             </button>
                           </div>
                         )}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { publishOrder, toBotOrderId } from '@/lib/dublk-bot';
 
 function getAuthClient() {
   const cookieStore = cookies();
@@ -149,8 +150,8 @@ export async function PATCH(request: NextRequest) {
   const body = await request.json();
   const db = createAdminClient();
 
-  // Order approval / rejection
-  if (body.orderId && ['approve', 'reject'].includes(body.action)) {
+  // Order approval / rejection / revocation
+  if (body.orderId && ['approve', 'reject', 'revoke'].includes(body.action)) {
     const { orderId, action } = body;
 
     const { data: order, error: fetchErr } = await db
@@ -184,12 +185,33 @@ export async function PATCH(request: NextRequest) {
       if (updErr) {
         return NextResponse.json({ error: updErr.message }, { status: 500 });
       }
+
+      if (process.env.DUBLK_BOT_API_SECRET) {
+        try {
+          const botOrderId = toBotOrderId(updated.id);
+          await publishOrder({
+            order_id: botOrderId,
+            event_id: `evt_${botOrderId}_v2`,
+            version: 2,
+            status: 'approved',
+            amount_minor: Math.round(Number(updated.total_amount || 0) * 100),
+            currency: 'LKR',
+          });
+        } catch (botErr: any) {
+          if (botErr?.status !== 403) {
+            console.warn('[api/admin/downloads] bot approve publish failed:', botErr?.message);
+          }
+        }
+      }
+
       return NextResponse.json({ order: { ...updated, signed_proof_url: null } });
     } else {
+      const nextStatus = 'rejected';
+      const isRevoke = action === 'revoke';
       const { data: updated, error: updErr } = await db
         .from('download_orders')
         .update({
-          status: 'rejected',
+          status: nextStatus,
           is_read: true,
           updated_at: new Date().toISOString(),
         })
@@ -200,6 +222,25 @@ export async function PATCH(request: NextRequest) {
       if (updErr) {
         return NextResponse.json({ error: updErr.message }, { status: 500 });
       }
+
+      if (process.env.DUBLK_BOT_API_SECRET) {
+        try {
+          const botOrderId = toBotOrderId(updated.id);
+          await publishOrder({
+            order_id: botOrderId,
+            event_id: `evt_${botOrderId}_${isRevoke ? 'v3' : 'v2'}`,
+            version: isRevoke ? 3 : 2,
+            status: isRevoke ? 'cancelled' : 'rejected',
+            amount_minor: Math.round(Number(updated.total_amount || 0) * 100),
+            currency: 'LKR',
+          });
+        } catch (botErr: any) {
+          if (botErr?.status !== 403) {
+            console.warn('[api/admin/downloads] bot reject/revoke publish failed:', botErr?.message);
+          }
+        }
+      }
+
       return NextResponse.json({ order: updated });
     }
   }
