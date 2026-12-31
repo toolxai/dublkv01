@@ -26,9 +26,10 @@ export interface CommentItem {
 
 interface CommentSectionProps {
   movieId: string;
+  className?: string;
 }
 
-export default function CommentSection({ movieId }: CommentSectionProps) {
+export default function CommentSection({ movieId, className = '' }: CommentSectionProps) {
   const { user, isAdmin, canMaintain } = useAuth();
   const { showToast } = useToast();
 
@@ -58,6 +59,9 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
   // Custom delete confirmation modal state
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Facebook-style collapsed replies state
+  const [expandedReplies, setExpandedReplies] = useState<Record<string, boolean>>({});
 
   const isMasterAdmin = Boolean(isAdmin || canMaintain);
 
@@ -186,6 +190,7 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
       }
       if (data.comment) {
         setComments((prev) => [data.comment, ...prev]);
+        setExpandedReplies((prev) => ({ ...prev, [parentId]: true }));
         setReplyText('');
         setReplyingToId(null);
         showToast('Reply posted!', 'success');
@@ -365,7 +370,7 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
   };
 
   return (
-    <div className="bg-dark-900/75 border border-white/10 rounded-2xl p-3.5 flex flex-col gap-2.5">
+    <div className={`bg-dark-900/75 border border-white/10 rounded-2xl p-3.5 flex flex-col gap-2.5 ${className}`}>
       {/* Header */}
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-bold text-gray-300 tracking-wider uppercase flex items-center gap-1.5">
@@ -408,8 +413,8 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
         </div>
       </form>
 
-      {/* Scrollable Comments List (bounded height so desktop sidebar aligns with player) */}
-      <div className="max-h-[260px] lg:max-h-[215px] xl:max-h-[250px] overflow-y-auto space-y-2 pr-1">
+      {/* Scrollable Comments List (bounded height on mobile, flex-1 on desktop to match player height) */}
+      <div className="flex-1 min-h-0 max-h-[280px] lg:max-h-none overflow-y-auto space-y-2 pr-1">
         {loading ? (
           <p className="text-xs text-dark-400 py-4 text-center">Loading comments...</p>
         ) : topLevelComments.length === 0 ? (
@@ -470,24 +475,45 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
                   </div>
                 )}
 
-                {/* Legacy admin_reply fallback if any */}
-                {c.admin_reply && (
-                  <div className="ml-2.5 pl-3 border-l-2 border-brand-500/50 space-y-1 pt-0.5">
-                    <span className="px-1.5 py-0.5 rounded bg-brand-500/20 text-brand-200 text-[10px] font-extrabold">
-                      DubLK
-                    </span>
-                    <p className="text-xs text-white/90 leading-relaxed whitespace-pre-wrap break-words">
-                      {c.admin_reply}
-                    </p>
-                  </div>
-                )}
+                {/* Facebook-style View/Hide Replies Toggle & Threaded Replies */}
+                {(replies.length > 0 || Boolean(c.admin_reply)) && (() => {
+                  const totalReplies = replies.length + (c.admin_reply ? 1 : 0);
+                  const isExpanded = Boolean(expandedReplies[c.id]);
+                  return (
+                    <div className="pl-7 pt-0.5 space-y-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedReplies((prev) => ({ ...prev, [c.id]: !prev[c.id] }))
+                        }
+                        className="inline-flex items-center gap-1.5 text-[11px] font-bold text-brand-300 hover:text-brand-200 transition-colors"
+                      >
+                        <span>{isExpanded ? '▾' : '↳'}</span>
+                        <span>
+                          {isExpanded
+                            ? `Hide ${totalReplies === 1 ? 'reply' : 'replies'}`
+                            : `View ${totalReplies} ${totalReplies === 1 ? 'reply' : 'replies'}`}
+                        </span>
+                      </button>
 
-                {/* Threaded Replies */}
-                {replies.length > 0 && (
-                  <div className="ml-2.5 pl-3 border-l-2 border-brand-500/40 space-y-2 pt-1">
-                    {replies.map((r) => renderCommentBody(r, true))}
-                  </div>
-                )}
+                      {isExpanded && (
+                        <div className="pl-3 border-l-2 border-brand-500/40 space-y-2">
+                          {c.admin_reply && (
+                            <div className="space-y-1">
+                              <span className="px-1.5 py-0.5 rounded bg-brand-500/20 text-brand-200 text-[10px] font-extrabold">
+                                DubLK
+                              </span>
+                              <p className="text-xs text-white/90 leading-relaxed whitespace-pre-wrap break-words">
+                                {c.admin_reply}
+                              </p>
+                            </div>
+                          )}
+                          {replies.map((r) => renderCommentBody(r, true))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })

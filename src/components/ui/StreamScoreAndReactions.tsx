@@ -12,6 +12,7 @@ interface FloatingReaction {
 interface StreamScoreAndReactionsProps {
   rating?: number | null;
   mediaId?: string;
+  hideReactions?: boolean;
 }
 
 const REACTION_EMOJIS = [
@@ -22,6 +23,7 @@ const REACTION_EMOJIS = [
 
 export default function StreamScoreAndReactions({
   rating,
+  hideReactions = false,
 }: StreamScoreAndReactionsProps) {
   const [floatingByKey, setFloatingByKey] = useState<Record<string, FloatingReaction[]>>({});
   const [bouncingKey, setBouncingKey] = useState<string | null>(null);
@@ -142,6 +144,7 @@ export default function StreamScoreAndReactions({
       </button>
 
       {/* 3 Animated FB-Live Style Reaction Emojis */}
+      {!hideReactions && (
       <div className="flex items-center -space-x-1.5">
         {REACTION_EMOJIS.map(({ key, emoji, label }) => {
           const particles = floatingByKey[key] || [];
@@ -181,6 +184,7 @@ export default function StreamScoreAndReactions({
           );
         })}
       </div>
+      )}
     </div>
   );
 }

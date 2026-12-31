@@ -224,8 +224,8 @@ export default function WatchClient({ movie, isFreeMode }: WatchClientProps) {
     <div className="pt-20 sm:pt-24 pb-20 min-h-screen bg-dark-950 text-white page-enter">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
-        {/* Main Grid: PC (2 columns: Player Left, Controls Right), Mobile (Stacked) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        {/* Main Grid: PC (2 columns: Player Left, Comments Right matching player height), Mobile (Stacked) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
 
           {/* LEFT: Video Player Screen */}
           <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
@@ -274,38 +274,35 @@ export default function WatchClient({ movie, isFreeMode }: WatchClientProps) {
 
           </div>
 
-          {/* RIGHT: Controls (Server Selector) */}
-          <div className="lg:col-span-5 xl:col-span-4 flex flex-col gap-6">
-
-            {/* SERVER Selector */}
-            <div>
-              <h3 className="text-xs font-bold text-gray-400 tracking-wider uppercase mb-3">SERVER</h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {displayServers.map((srv, idx) => {
-                  const isActive = idx === activeServerIdx;
-                  const labelName = srv.name?.trim() || srv.label?.trim() || `SERVER ${idx + 1}`;
-                  return (
-                    <button
-                      key={srv.url || idx}
-                      onClick={() => handleServerSwitch(idx)}
-                      className={`py-3.5 px-3 rounded-xl text-xs font-bold tracking-wider uppercase transition-all duration-200 text-center ${
-                        isActive
-                          ? 'bg-[#00ff73] text-black shadow-lg shadow-[#00ff73]/25 font-extrabold scale-[1.02]'
-                          : 'bg-dark-800/90 hover:bg-dark-700 text-white border border-white/10'
-                      }`}
-                    >
-                      {labelName}
-                    </button>
-                  );
-                })}
-              </div>
+          {/* RIGHT: Comments Section (Desktop: exact height of Video Player) */}
+          <div className="hidden lg:block lg:col-span-5 xl:col-span-4 lg:relative">
+            <div className="lg:absolute lg:inset-0">
+              <CommentSection movieId={movie.id} className="h-full" />
             </div>
+          </div>
 
-            {/* Comments Section (Desktop: right column below SERVER) */}
-            <div className="hidden lg:block">
-              <CommentSection movieId={movie.id} />
+          {/* Mobile: Server Selector below Video Player */}
+          <div className="lg:hidden">
+            <h3 className="text-xs font-bold text-gray-400 tracking-wider uppercase mb-2.5">SERVER</h3>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {displayServers.map((srv, idx) => {
+                const isActive = idx === activeServerIdx;
+                const labelName = srv.name?.trim() || srv.label?.trim() || `SERVER ${idx + 1}`;
+                return (
+                  <button
+                    key={srv.url || idx}
+                    onClick={() => handleServerSwitch(idx)}
+                    className={`py-3 px-3 rounded-xl text-xs font-bold tracking-wider uppercase transition-all duration-200 text-center ${
+                      isActive
+                        ? 'bg-[#00ff73] text-black shadow-lg shadow-[#00ff73]/25 font-extrabold scale-[1.02]'
+                        : 'bg-dark-800/90 hover:bg-dark-700 text-white border border-white/10'
+                    }`}
+                  >
+                    {labelName}
+                  </button>
+                );
+              })}
             </div>
-
           </div>
 
         </div>
@@ -321,8 +318,32 @@ export default function WatchClient({ movie, isFreeMode }: WatchClientProps) {
             </h2>
           </div>
 
-          <div className="flex items-center justify-center">
-            <StreamScoreAndReactions rating={movie.rating} mediaId={movie.id} />
+          <div className="flex items-center gap-4 sm:gap-6 flex-wrap">
+            <StreamScoreAndReactions rating={movie.rating} mediaId={movie.id} hideReactions />
+
+            {/* Desktop: Server Selector inside Bottom Bar */}
+            <div className="hidden lg:flex items-center gap-2 flex-wrap">
+              <span className="text-[11px] font-bold text-gray-400 tracking-wider uppercase mr-1">
+                SERVER
+              </span>
+              {displayServers.map((srv, idx) => {
+                const isActive = idx === activeServerIdx;
+                const labelName = srv.name?.trim() || srv.label?.trim() || `SERVER ${idx + 1}`;
+                return (
+                  <button
+                    key={srv.url || idx}
+                    onClick={() => handleServerSwitch(idx)}
+                    className={`py-2.5 px-4 rounded-xl text-xs font-bold tracking-wider uppercase transition-all duration-200 text-center ${
+                      isActive
+                        ? 'bg-[#00ff73] text-black shadow-lg shadow-[#00ff73]/25 font-extrabold scale-[1.02]'
+                        : 'bg-dark-800/90 hover:bg-dark-700 text-white border border-white/10'
+                    }`}
+                  >
+                    {labelName}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
