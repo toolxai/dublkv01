@@ -249,27 +249,30 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
     }
   };
 
-  const renderCommentCard = (c: CommentItem, isReply = false) => {
+  const renderCommentBody = (c: CommentItem, isReply = false) => {
     const isAdminAuthor = Boolean(c.is_admin_reply || c.profiles?.is_admin);
     const displayName = isAdminAuthor
       ? 'DubLK'
       : c.profiles?.full_name?.trim() || c.author_name?.trim() || 'User';
+    const initial = isAdminAuthor ? 'D' : displayName.charAt(0).toUpperCase();
     const canModify = Boolean(user && (user.id === c.user_id || isMasterAdmin));
     const isEditing = editingId === c.id;
 
     return (
-      <div
-        key={c.id}
-        className={`rounded-xl p-3 space-y-1.5 ${
-          isReply
-            ? 'bg-dark-900/80 border border-white/5 ml-3 border-l-2 border-l-brand-500/60'
-            : 'bg-dark-950/70 border border-white/5'
-        }`}
-      >
+      <div key={c.id} className={isReply ? 'space-y-1' : 'space-y-1.5'}>
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <div
+              className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold flex-shrink-0 ${
+                isAdminAuthor
+                  ? 'bg-gradient-to-br from-brand-500 to-secondary-500 text-white shadow-sm shadow-brand-500/30'
+                  : 'bg-white/10 text-dark-200 border border-white/10'
+              }`}
+            >
+              {initial}
+            </div>
             {isAdminAuthor ? (
-              <span className="px-1.5 py-0.5 rounded bg-brand-500/25 text-brand-200 text-[10px] font-extrabold tracking-wide">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-brand-500/20 border border-brand-500/30 text-brand-200 text-[10px] font-extrabold tracking-wide">
                 DubLK
               </span>
             ) : (
@@ -278,13 +281,13 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
               </span>
             )}
           </div>
-          <span className="text-[10px] text-dark-400 whitespace-nowrap">
+          <span className="text-[10px] text-dark-400 whitespace-nowrap flex-shrink-0">
             {timeAgo(c.created_at)}
           </span>
         </div>
 
         {isEditing ? (
-          <div className="space-y-2 pt-1">
+          <div className="space-y-1.5 pt-1 pl-7">
             <textarea
               value={editText}
               onChange={(e) => setEditText(e.target.value)}
@@ -297,7 +300,7 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
                 type="button"
                 onClick={() => handleEditSave(c.id)}
                 disabled={editSubmitting || !editText.trim()}
-                className="px-3 py-1 rounded-md bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white text-[11px] font-bold"
+                className="px-2.5 py-1 rounded-md bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white text-[11px] font-bold"
               >
                 {editSubmitting ? 'Saving...' : 'Save'}
               </button>
@@ -314,14 +317,14 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
             </div>
           </div>
         ) : (
-          <p className="text-xs text-dark-200 leading-relaxed whitespace-pre-wrap break-words">
+          <p className="text-xs text-dark-200 leading-relaxed whitespace-pre-wrap break-words pl-7">
             {c.content}
           </p>
         )}
 
         {/* Action links: Reply (on top-level), Edit, Delete */}
         {!isEditing && (
-          <div className="flex items-center gap-3 pt-0.5">
+          <div className="flex items-center gap-3 pl-7">
             {!isReply && (
               <button
                 type="button"
@@ -342,14 +345,14 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
                     setEditingId(c.id);
                     setEditText(c.content);
                   }}
-                  className="text-[11px] font-semibold text-dark-300 hover:text-white transition-colors"
+                  className="text-[11px] font-semibold text-dark-400 hover:text-white transition-colors"
                 >
                   Edit
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteId(c.id)}
-                  className="text-[11px] font-semibold text-red-400 hover:text-red-300 transition-colors"
+                  className="text-[11px] font-semibold text-red-400/90 hover:text-red-300 transition-colors"
                 >
                   Delete
                 </button>
@@ -362,10 +365,10 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
   };
 
   return (
-    <div className="bg-dark-900/75 border border-white/10 rounded-2xl p-4 flex flex-col gap-3">
+    <div className="bg-dark-900/75 border border-white/10 rounded-2xl p-3.5 flex flex-col gap-2.5">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-bold text-gray-300 tracking-wider uppercase flex items-center gap-2">
+        <h3 className="text-xs font-bold text-gray-300 tracking-wider uppercase flex items-center gap-1.5">
           <span>💬</span> Comments
         </h3>
         <span className="text-[11px] font-semibold text-dark-400">
@@ -374,7 +377,7 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
       </div>
 
       {/* Input Area (Guest Name + Comment, or Signed-in User/Admin) */}
-      <form onSubmit={handleSubmit} className="space-y-2">
+      <form onSubmit={handleSubmit} className="space-y-1.5">
         {!user && (
           <input
             type="text"
@@ -382,7 +385,7 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
             onChange={(e) => setGuestName(e.target.value)}
             placeholder="Your Name"
             maxLength={60}
-            className="w-full px-3 py-2 rounded-xl bg-dark-950/90 border border-white/10 text-white text-xs placeholder-dark-400 focus:outline-none focus:border-brand-500/60"
+            className="w-full px-3 py-1.5 rounded-xl bg-dark-950/90 border border-white/10 text-white text-xs placeholder-dark-400 focus:outline-none focus:border-brand-500/60"
           />
         )}
         <textarea
@@ -391,22 +394,22 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
           placeholder={isMasterAdmin ? 'Write a comment as DubLK...' : 'Write a comment...'}
           rows={2}
           maxLength={1000}
-          className="w-full px-3 py-2 rounded-xl bg-dark-950/90 border border-white/10 text-white text-xs placeholder-dark-400 focus:outline-none focus:border-brand-500/60 resize-none"
+          className="w-full px-3 py-1.5 rounded-xl bg-dark-950/90 border border-white/10 text-white text-xs placeholder-dark-400 focus:outline-none focus:border-brand-500/60 resize-none"
         />
         <div className="flex items-center justify-between">
           <span className="text-[10px] text-dark-500">{content.length}/1000</span>
           <button
             type="submit"
             disabled={submitting || !content.trim() || (!user && !guestName.trim())}
-            className="px-4 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white text-xs font-bold transition-colors"
+            className="px-3.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white text-xs font-bold transition-colors"
           >
             {submitting ? 'Posting...' : 'Post Comment'}
           </button>
         </div>
       </form>
 
-      {/* Scrollable Comments List */}
-      <div className="max-h-[300px] sm:max-h-[340px] overflow-y-auto space-y-2.5 pr-1">
+      {/* Scrollable Comments List (bounded height so desktop sidebar aligns with player) */}
+      <div className="max-h-[260px] lg:max-h-[215px] xl:max-h-[250px] overflow-y-auto space-y-2 pr-1">
         {loading ? (
           <p className="text-xs text-dark-400 py-4 text-center">Loading comments...</p>
         ) : topLevelComments.length === 0 ? (
@@ -417,12 +420,15 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
           topLevelComments.map((c) => {
             const replies = repliesByParent[c.id] || [];
             return (
-              <div key={c.id} className="space-y-2">
-                {renderCommentCard(c, false)}
+              <div
+                key={c.id}
+                className="rounded-xl bg-dark-950/65 border border-white/[0.06] px-3 py-2.5 space-y-2"
+              >
+                {renderCommentBody(c, false)}
 
                 {/* Inline Reply Input */}
                 {replyingToId === c.id && (
-                  <div className="ml-3 p-2.5 rounded-xl bg-dark-950/90 border border-brand-500/30 space-y-2">
+                  <div className="ml-2.5 pl-3 border-l-2 border-brand-500/50 space-y-1.5 pt-1">
                     {!user && (
                       <input
                         type="text"
@@ -446,7 +452,7 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
                         type="button"
                         onClick={() => handleReplySubmit(c.id)}
                         disabled={replySubmitting || !replyText.trim() || (!user && !guestName.trim())}
-                        className="px-3 py-1 rounded-md bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white text-[11px] font-bold"
+                        className="px-2.5 py-1 rounded-md bg-brand-600 hover:bg-brand-500 disabled:opacity-40 text-white text-[11px] font-bold"
                       >
                         {replySubmitting ? 'Replying...' : 'Post Reply'}
                       </button>
@@ -466,8 +472,8 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
 
                 {/* Legacy admin_reply fallback if any */}
                 {c.admin_reply && (
-                  <div className="ml-3 pl-3 border-l-2 border-brand-500 bg-brand-500/10 rounded-r-lg p-2 space-y-1">
-                    <span className="px-1.5 py-0.5 rounded bg-brand-500/25 text-brand-200 text-[10px] font-extrabold">
+                  <div className="ml-2.5 pl-3 border-l-2 border-brand-500/50 space-y-1 pt-0.5">
+                    <span className="px-1.5 py-0.5 rounded bg-brand-500/20 text-brand-200 text-[10px] font-extrabold">
                       DubLK
                     </span>
                     <p className="text-xs text-white/90 leading-relaxed whitespace-pre-wrap break-words">
@@ -478,8 +484,8 @@ export default function CommentSection({ movieId }: CommentSectionProps) {
 
                 {/* Threaded Replies */}
                 {replies.length > 0 && (
-                  <div className="space-y-1.5">
-                    {replies.map((r) => renderCommentCard(r, true))}
+                  <div className="ml-2.5 pl-3 border-l-2 border-brand-500/40 space-y-2 pt-1">
+                    {replies.map((r) => renderCommentBody(r, true))}
                   </div>
                 )}
               </div>
