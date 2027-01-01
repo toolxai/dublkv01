@@ -274,3 +274,37 @@ export async function PATCH(request: NextRequest) {
 
   return NextResponse.json({ item });
 }
+
+// DELETE - Permanently delete a download order (and any stored payment proof)
+export async function DELETE(request: NextRequest) {
+  const authClient = getAuthClient();
+  const { data: { user } } = await authClient.auth.getUser();
+
+  if (!user || !(await canMaintain(authClient, user.id))) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
+  }
+
+  const body = await request.json();
+  const orderId = typeof body?.orderId === 'string' ? body.orderId.trim() : '';
+  if (!orderId) {
+    return NextResponse.json({ error: 'orderId is required' }, { status: 400 });
+  }
+
+  const db = createAdminClient();
+  const { data: existing } = await db
+    .from('download_orders')
+    .select('id, proof_path')
+    .eq('id', orderId)
+    .maybeSingle();
+
+  if (existing?.proof_path) {
+    await db.storage.from('payment-proofs').remove([existing.proof_path]);
+  }
+
+  const { error } = await db.from('download_orders').delete().eq('id', orderId);
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ success: true });
+}

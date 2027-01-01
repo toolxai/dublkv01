@@ -153,6 +153,7 @@ export default function AdminPage() {
   const [downloadOrders, setDownloadOrders] = useState<DownloadOrderItem[]>([]);
   const [unreadDownloadOrdersCount, setUnreadDownloadOrdersCount] = useState(0);
   const [downloadSearch, setDownloadSearch] = useState('');
+  const [downloadSubTab, setDownloadSubTab] = useState<'approved' | 'pending' | 'rejected' | 'links'>('pending');
   const [newDlForm, setNewDlForm] = useState({
     film_id: '',
     title: '',
@@ -1496,6 +1497,38 @@ export default function AdminPage() {
     );
   };
 
+  const handleDeleteDownloadOrder = (orderId: string) => {
+    openConfirm(
+      'Delete Download Order',
+      'Are you sure you want to permanently delete this download order? This action cannot be undone.',
+      async () => {
+        setActionLoading(`dl-order-${orderId}`);
+        try {
+          const res = await fetch('/api/admin/downloads', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderId }),
+          });
+          if (res.ok) {
+            setDownloadOrders((prev) => {
+              const next = prev.filter((o) => o.id !== orderId);
+              setUnreadDownloadOrdersCount(next.filter((o) => o.status === 'pending' || !o.is_read).length);
+              return next;
+            });
+            showToast('Download order deleted', 'success');
+          } else {
+            const { error } = await res.json();
+            showToast(error || 'Failed to delete order', 'error');
+          }
+        } catch {
+          showToast('Failed to delete order', 'error');
+        } finally {
+          setActionLoading(null);
+        }
+      }
+    );
+  };
+
   const handleSaveDlDriveUrl = async (item: DownloadInventoryItem) => {
     setActionLoading(`dl-save-${item.key}`);
     try {
@@ -1639,215 +1672,431 @@ export default function AdminPage() {
         </div>
 
         {/* DOWNLOADS STORE & ORDERS TAB */}
-        {tab === 'downloads' && (
-          <div className="space-y-8">
-            {/* Download Orders */}
-            <div className="space-y-3">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <span>💳</span> Download Payment Orders ({downloadOrders.length})
-              </h2>
-              {downloadOrders.length === 0 ? (
-                <div className="p-6 rounded-xl bg-dark-800/40 border border-white/5 text-center text-sm text-dark-400">
-                  No download orders yet.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {downloadOrders.map((order) => (
-                    <div
-                      key={order.id}
-                      className={`p-4 rounded-xl border space-y-3 ${
-                        order.status === 'pending'
-                          ? 'bg-amber-500/5 border-amber-500/30'
-                          : 'bg-dark-800/50 border-white/5'
-                      }`}
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-bold text-white">
-                              {order.profiles?.full_name || order.profiles?.email || 'User'}
-                            </span>
-                            {order.profiles?.email && (
-                              <span className="text-xs text-dark-400">({order.profiles.email})</span>
-                            )}
-                            <span className="px-2 py-0.5 rounded bg-brand-500/20 text-brand-300 text-xs font-bold">
-                              LKR {order.total_amount} ({order.item_count} items)
-                            </span>
-                            <span className="text-xs text-dark-400 uppercase">
-                              • {order.payment_method.replace('_', ' ')}
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                                order.status === 'approved'
-                                  ? 'bg-[#00ff73]/20 text-[#00ff73]'
-                                  : order.status === 'rejected'
-                                  ? 'bg-red-500/20 text-red-400'
-                                  : 'bg-amber-500/20 text-amber-300'
-                              }`}
-                            >
-                              {order.status}
-                            </span>
-                          </div>
-                          <p className="text-xs text-dark-300 mt-1">
-                            Items: {(order.items_snapshot || []).map((i) => `${i.title} (${i.film_id})`).join(', ')}
-                          </p>
-                          <p className="text-[11px] text-dark-400 mt-1">
-                            🕒 {formatDateTime(order.created_at)}
-                          </p>
-                        </div>
+        {tab === 'downloads' && (() => {
+          const approvedOrders = downloadOrders.filter((o) => o.status === 'approved');
+          const rejectedOrders = downloadOrders.filter((o) => o.status === 'rejected');
+          const pendingOrders = downloadOrders.filter((o) => o.status === 'pending');
+          const totalEarnings = approvedOrders.reduce(
+            (sum, o) => sum + Number(o.total_amount || 0),
+            0
+          );
+          const itemsSold = approvedOrders.reduce(
+            (sum, o) => sum + Number(o.item_count || o.items_snapshot?.length || 0),
+            0
+          );
+          let moviesSold = 0;
+          let epsSold = 0;
+          for (const o of approvedOrders) {
+            for (const it of o.items_snapshot || []) {
+              if (it.type === 'tv_episode') epsSold++;
+              else moviesSold++;
+            }
+          }
+          const linksSetCount = downloadInventory.filter((i) => Boolean(i.drive_url)).length;
 
-                        {order.status === 'pending' && (
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <button
-                              onClick={() => handleApproveDownloadOrder(order)}
-                              disabled={actionLoading === `dl-order-${order.id}`}
-                              className="px-3.5 py-1.5 rounded-lg bg-[#00ff73] text-black text-xs font-extrabold hover:opacity-90"
-                            >
-                              {actionLoading === `dl-order-${order.id}` ? 'Processing...' : '✓ Approve & Download Proof'}
-                            </button>
-                            <button
-                              onClick={() => handleRejectDownloadOrder(order.id)}
-                              disabled={actionLoading === `dl-order-${order.id}`}
-                              className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-400 text-xs font-bold hover:bg-red-500/30"
-                            >
-                              ✕ Reject
-                            </button>
-                          </div>
-                        )}
+          // Group rejected/revoked orders by email to highlight repeat fake-receipt accounts
+          const rejectedEmailCounts = new Map<string, { email: string; name: string; count: number; totalAttempted: number }>();
+          for (const o of rejectedOrders) {
+            const email = o.profiles?.email || 'Unknown Email';
+            const existing = rejectedEmailCounts.get(email);
+            if (existing) {
+              existing.count += 1;
+              existing.totalAttempted += Number(o.total_amount || 0);
+            } else {
+              rejectedEmailCounts.set(email, {
+                email,
+                name: o.profiles?.full_name || email,
+                count: 1,
+                totalAttempted: Number(o.total_amount || 0),
+              });
+            }
+          }
+          const flaggedAccounts = Array.from(rejectedEmailCounts.values()).sort((a, b) => b.count - a.count);
 
-                        {order.status === 'approved' && (
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <button
-                              onClick={() => handleRevokeDownloadOrder(order.id)}
-                              disabled={actionLoading === `dl-order-${order.id}`}
-                              className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-bold hover:bg-red-500/30"
-                            >
-                              {actionLoading === `dl-order-${order.id}` ? 'Revoking...' : '🚫 Revoke Access'}
-                            </button>
-                          </div>
-                        )}
+          const visibleOrders =
+            downloadSubTab === 'approved'
+              ? approvedOrders
+              : downloadSubTab === 'rejected'
+              ? rejectedOrders
+              : pendingOrders;
+
+          return (
+            <div className="space-y-6">
+              {/* 4 Clickable Sub-Tab Stat Buttons */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                {/* 01. Total Earnings / Approved Orders & Items Sold */}
+                <button
+                  type="button"
+                  onClick={() => setDownloadSubTab('approved')}
+                  className={`text-left p-4 rounded-xl border transition-all flex flex-col gap-1 ${
+                    downloadSubTab === 'approved'
+                      ? 'bg-[#00ff73]/10 border-[#00ff73] ring-2 ring-[#00ff73]/30 shadow-lg shadow-[#00ff73]/10'
+                      : 'bg-dark-900/70 border-[#00ff73]/25 hover:border-[#00ff73]/60 hover:bg-dark-900'
+                  }`}
+                >
+                  <span className="text-[11px] font-bold text-dark-300 uppercase tracking-wider flex items-center justify-between w-full">
+                    <span>💰 Earnings &amp; Approved</span>
+                    <span className="text-[10px] text-[#00ff73]">{approvedOrders.length}</span>
+                  </span>
+                  <span className="text-xl font-display font-extrabold text-[#00ff73]">
+                    LKR {totalEarnings.toLocaleString()}
+                  </span>
+                  <span className="text-[10px] text-dark-300">
+                    {itemsSold} Items Sold ({moviesSold} Movies • {epsSold} TV Eps)
+                  </span>
+                </button>
+
+                {/* 02. Pending Orders */}
+                <button
+                  type="button"
+                  onClick={() => setDownloadSubTab('pending')}
+                  className={`text-left p-4 rounded-xl border transition-all flex flex-col gap-1 ${
+                    downloadSubTab === 'pending'
+                      ? 'bg-amber-500/15 border-amber-400 ring-2 ring-amber-400/30 shadow-lg shadow-amber-500/10'
+                      : 'bg-dark-900/70 border-amber-500/25 hover:border-amber-400/60 hover:bg-dark-900'
+                  }`}
+                >
+                  <span className="text-[11px] font-bold text-dark-300 uppercase tracking-wider flex items-center justify-between w-full">
+                    <span>⏳ Pending Orders</span>
+                    {pendingOrders.length > 0 && (
+                      <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                    )}
+                  </span>
+                  <span className="text-xl font-display font-extrabold text-amber-300">
+                    {pendingOrders.length}
+                  </span>
+                  <span className="text-[10px] text-dark-400">
+                    Click to review payment slips
+                  </span>
+                </button>
+
+                {/* 03. Rejected / Revoked */}
+                <button
+                  type="button"
+                  onClick={() => setDownloadSubTab('rejected')}
+                  className={`text-left p-4 rounded-xl border transition-all flex flex-col gap-1 ${
+                    downloadSubTab === 'rejected'
+                      ? 'bg-red-500/15 border-red-400 ring-2 ring-red-400/30 shadow-lg shadow-red-500/10'
+                      : 'bg-dark-900/70 border-red-500/25 hover:border-red-400/60 hover:bg-dark-900'
+                  }`}
+                >
+                  <span className="text-[11px] font-bold text-dark-300 uppercase tracking-wider">
+                    ✕ Rejected / Revoked
+                  </span>
+                  <span className="text-xl font-display font-extrabold text-red-400">
+                    {rejectedOrders.length}
+                  </span>
+                  <span className="text-[10px] text-red-300/80">
+                    {flaggedAccounts.length} flagged {flaggedAccounts.length === 1 ? 'email' : 'emails'}
+                  </span>
+                </button>
+
+                {/* 04. Secret Download Links */}
+                <button
+                  type="button"
+                  onClick={() => setDownloadSubTab('links')}
+                  className={`text-left p-4 rounded-xl border transition-all flex flex-col gap-1 ${
+                    downloadSubTab === 'links'
+                      ? 'bg-brand-500/15 border-brand-400 ring-2 ring-brand-400/30 shadow-lg shadow-brand-500/10'
+                      : 'bg-dark-900/70 border-brand-500/25 hover:border-brand-400/60 hover:bg-dark-900'
+                  }`}
+                >
+                  <span className="text-[11px] font-bold text-dark-300 uppercase tracking-wider">
+                    🔒 Secret Download Links
+                  </span>
+                  <span className="text-xl font-display font-extrabold text-white">
+                    {downloadInventory.length}
+                  </span>
+                  <span className="text-[10px] text-dark-400">
+                    {linksSetCount} Drive links configured
+                  </span>
+                </button>
+              </div>
+
+              {/* Sub-Tab 01 / 02 / 03: Filtered Orders View */}
+              {downloadSubTab !== 'links' && (
+                <div className="space-y-4">
+                  {/* Highlighted Fake-Receipt / Rejected Emails Summary when on Rejected tab */}
+                  {downloadSubTab === 'rejected' && flaggedAccounts.length > 0 && (
+                    <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <h3 className="text-xs font-extrabold text-red-300 uppercase tracking-wider flex items-center gap-1.5">
+                          <span>⚠️</span> Flagged / Rejected Accounts (Emails)
+                        </h3>
+                        <span className="text-[11px] text-red-200/80">
+                          {flaggedAccounts.length} unique {flaggedAccounts.length === 1 ? 'account' : 'accounts'}
+                        </span>
                       </div>
-
-                      {order.signed_proof_url && (
-                        <div className="pt-1">
-                          <a
-                            href={order.signed_proof_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-block"
+                      <div className="flex flex-wrap gap-2">
+                        {flaggedAccounts.map((acc) => (
+                          <div
+                            key={acc.email}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-dark-950/80 border border-red-500/30 text-xs"
                           >
-                            <img
-                              src={order.signed_proof_url}
-                              alt="Payment proof"
-                              className="max-h-40 rounded-lg border border-white/10 object-contain"
-                            />
-                          </a>
-                        </div>
-                      )}
+                            <span className="font-bold text-red-200">{acc.email}</span>
+                            <span className="px-1.5 py-0.5 rounded bg-red-500/25 text-red-300 text-[10px] font-extrabold">
+                              {acc.count}x
+                            </span>
+                            <span className="text-[10px] text-dark-400">
+                              (LKR {acc.totalAttempted})
+                            </span>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  ))}
+                  )}
+
+                  <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                    <span>
+                      {downloadSubTab === 'approved'
+                        ? '✓ Approved Download Orders'
+                        : downloadSubTab === 'rejected'
+                        ? '✕ Rejected / Revoked Orders'
+                        : '⏳ Pending Download Orders'}
+                    </span>
+                    <span className="text-sm font-semibold text-dark-400">
+                      ({visibleOrders.length})
+                    </span>
+                  </h2>
+
+                  {visibleOrders.length === 0 ? (
+                    <div className="p-8 rounded-xl bg-dark-800/40 border border-white/5 text-center text-sm text-dark-400">
+                      {downloadSubTab === 'approved'
+                        ? 'No approved download orders yet.'
+                        : downloadSubTab === 'rejected'
+                        ? 'No rejected or revoked orders.'
+                        : 'No pending download orders right now.'}
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {visibleOrders.map((order) => (
+                        <div
+                          key={order.id}
+                          className={`p-4 rounded-xl border space-y-3 ${
+                            order.status === 'pending'
+                              ? 'bg-amber-500/5 border-amber-500/30'
+                              : order.status === 'rejected'
+                              ? 'bg-red-500/5 border-red-500/25'
+                              : 'bg-dark-800/50 border-white/5'
+                          }`}
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-sm font-bold text-white">
+                                  {order.profiles?.full_name || order.profiles?.email || 'User'}
+                                </span>
+                                {order.profiles?.email && (
+                                  <span
+                                    className={`text-xs ${
+                                      order.status === 'rejected'
+                                        ? 'px-2 py-0.5 rounded bg-red-500/20 border border-red-500/30 text-red-300 font-bold'
+                                        : 'text-dark-400'
+                                    }`}
+                                  >
+                                    {order.profiles.email}
+                                  </span>
+                                )}
+                                <span className="px-2 py-0.5 rounded bg-brand-500/20 text-brand-300 text-xs font-bold">
+                                  LKR {order.total_amount} ({order.item_count} items)
+                                </span>
+                                <span className="text-xs text-dark-400 uppercase">
+                                  • {order.payment_method.replace('_', ' ')}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
+                                    order.status === 'approved'
+                                      ? 'bg-[#00ff73]/20 text-[#00ff73]'
+                                      : order.status === 'rejected'
+                                      ? 'bg-red-500/20 text-red-400'
+                                      : 'bg-amber-500/20 text-amber-300'
+                                  }`}
+                                >
+                                  {order.status}
+                                </span>
+                              </div>
+                              <p className="text-xs text-dark-300 mt-1">
+                                Items: {(order.items_snapshot || []).map((i) => `${i.title} (${i.film_id})`).join(', ')}
+                              </p>
+                              <p className="text-[11px] text-dark-400 mt-1">
+                                🕒 {formatDateTime(order.created_at)}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+                              {order.status === 'pending' && (
+                                <>
+                                  <button
+                                    onClick={() => handleApproveDownloadOrder(order)}
+                                    disabled={actionLoading === `dl-order-${order.id}`}
+                                    className="px-3.5 py-1.5 rounded-lg bg-[#00ff73] text-black text-xs font-extrabold hover:opacity-90"
+                                  >
+                                    {actionLoading === `dl-order-${order.id}` ? 'Processing...' : '✓ Approve & Download Proof'}
+                                  </button>
+                                  <button
+                                    onClick={() => handleRejectDownloadOrder(order.id)}
+                                    disabled={actionLoading === `dl-order-${order.id}`}
+                                    className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-400 text-xs font-bold hover:bg-red-500/30"
+                                  >
+                                    ✕ Reject
+                                  </button>
+                                </>
+                              )}
+
+                              {order.status === 'approved' && (
+                                <button
+                                  onClick={() => handleRevokeDownloadOrder(order.id)}
+                                  disabled={actionLoading === `dl-order-${order.id}`}
+                                  className="px-3 py-1.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold hover:bg-amber-500/30"
+                                >
+                                  {actionLoading === `dl-order-${order.id}` ? 'Revoking...' : '🚫 Revoke Access'}
+                                </button>
+                              )}
+
+                              {order.status === 'rejected' && (
+                                <button
+                                  onClick={() => handleApproveDownloadOrder(order)}
+                                  disabled={actionLoading === `dl-order-${order.id}`}
+                                  className="px-3 py-1.5 rounded-lg bg-[#00ff73]/20 text-[#00ff73] border border-[#00ff73]/35 text-xs font-bold hover:bg-[#00ff73]/30"
+                                >
+                                  {actionLoading === `dl-order-${order.id}` ? 'Approving...' : '✓ Approve'}
+                                </button>
+                              )}
+
+                              <button
+                                onClick={() => handleDeleteDownloadOrder(order.id)}
+                                disabled={actionLoading === `dl-order-${order.id}`}
+                                className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-red-500/20 text-dark-300 hover:text-red-400 border border-white/10 hover:border-red-500/30 text-xs font-bold transition-colors"
+                              >
+                                🗑️ Delete
+                              </button>
+                            </div>
+                          </div>
+
+                          {order.signed_proof_url && (
+                            <div className="pt-1">
+                              <a
+                                href={order.signed_proof_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-block"
+                              >
+                                <img
+                                  src={order.signed_proof_url}
+                                  alt="Payment proof"
+                                  className="max-h-40 rounded-lg border border-white/10 object-contain"
+                                />
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Sub-Tab 04: Secret Drive Links for Movies & TV Episodes */}
+              {downloadSubTab === 'links' && (
+                <div className="space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-lg font-bold text-white">
+                        🔒 Secret Download Links ({downloadInventory.length})
+                      </h2>
+                      <p className="text-xs text-dark-400">
+                        Automatically synced from your published Movies &amp; TV Series. Paste the secret Drive link for each item below.
+                      </p>
+                    </div>
+                    <input
+                      type="text"
+                      value={downloadSearch}
+                      onChange={(e) => setDownloadSearch(e.target.value)}
+                      placeholder="Search by Movie / Episode title..."
+                      className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white max-w-xs w-full"
+                    />
+                  </div>
+
+                  <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
+                    {downloadInventory
+                      .filter((item) => {
+                        const q = downloadSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return item.title.toLowerCase().includes(q);
+                      })
+                      .map((item) => {
+                        const isEditing = editingDlId === item.key;
+                        return (
+                          <div
+                            key={item.key}
+                            className="p-3 rounded-xl bg-dark-800/50 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="px-2 py-0.5 rounded bg-white/10 text-[10px] font-bold uppercase text-brand-300">
+                                  {item.type === 'tv_episode' ? 'TV Ep' : 'Movie'}
+                                </span>
+                                <span className="text-sm font-bold text-white truncate">{item.title}</span>
+                                {item.release_year && (
+                                  <span className="text-[11px] text-dark-400">({item.release_year})</span>
+                                )}
+                                <span
+                                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                    item.drive_url
+                                      ? 'bg-[#00ff73]/15 text-[#00ff73]'
+                                      : 'bg-amber-500/15 text-amber-300'
+                                  }`}
+                                >
+                                  {item.drive_url ? 'Drive Link Set' : 'No Drive Link'}
+                                </span>
+                              </div>
+                            </div>
+
+                            {isEditing ? (
+                              <div className="flex items-center gap-2 flex-1 max-w-md">
+                                <input
+                                  type="text"
+                                  value={editingDlDriveUrl}
+                                  onChange={(e) => setEditingDlDriveUrl(e.target.value)}
+                                  placeholder="https://drive.google.com/..."
+                                  className="flex-1 px-2.5 py-1.5 rounded-lg bg-dark-900 border border-brand-500/50 text-xs text-white font-mono"
+                                />
+                                <button
+                                  onClick={() => handleSaveDlDriveUrl(item)}
+                                  disabled={actionLoading === `dl-save-${item.key}`}
+                                  className="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-bold"
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  onClick={() => setEditingDlId(null)}
+                                  className="px-2.5 py-1.5 rounded-lg bg-white/5 text-dark-300 text-xs"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2 flex-shrink-0">
+                                <button
+                                  onClick={() => {
+                                    setEditingDlId(item.key);
+                                    setEditingDlDriveUrl(item.drive_url || '');
+                                  }}
+                                  className="px-3 py-1 rounded-lg bg-brand-500/20 text-brand-300 text-xs font-semibold hover:bg-brand-500/30"
+                                >
+                                  {item.drive_url ? 'Edit Drive Link' : '+ Add Drive Link'}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
                 </div>
               )}
             </div>
-
-            {/* Secret Drive Links for Movies & TV Episodes */}
-            <div className="space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-bold text-white">
-                    🔒 Secret Download Links ({downloadInventory.length})
-                  </h2>
-                  <p className="text-xs text-dark-400">
-                    Automatically synced from your published Movies & TV Series. Paste the secret Drive link for each item below.
-                  </p>
-                </div>
-                <input
-                  type="text"
-                  value={downloadSearch}
-                  onChange={(e) => setDownloadSearch(e.target.value)}
-                  placeholder="Search by Movie / Episode title..."
-                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white max-w-xs w-full"
-                />
-              </div>
-
-              <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
-                {downloadInventory
-                  .filter((item) => {
-                    const q = downloadSearch.trim().toLowerCase();
-                    if (!q) return true;
-                    return item.title.toLowerCase().includes(q);
-                  })
-                  .map((item) => {
-                    const isEditing = editingDlId === item.key;
-                    return (
-                      <div
-                        key={item.key}
-                        className="p-3 rounded-xl bg-dark-800/50 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="px-2 py-0.5 rounded bg-white/10 text-[10px] font-bold uppercase text-brand-300">
-                              {item.type === 'tv_episode' ? 'TV Ep' : 'Movie'}
-                            </span>
-                            <span className="text-sm font-bold text-white truncate">{item.title}</span>
-                            {item.release_year && (
-                              <span className="text-[11px] text-dark-400">({item.release_year})</span>
-                            )}
-                            <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                item.drive_url
-                                  ? 'bg-[#00ff73]/15 text-[#00ff73]'
-                                  : 'bg-amber-500/15 text-amber-300'
-                              }`}
-                            >
-                              {item.drive_url ? 'Drive Link Set' : 'No Drive Link'}
-                            </span>
-                          </div>
-                        </div>
-
-                        {isEditing ? (
-                          <div className="flex items-center gap-2 flex-1 max-w-md">
-                            <input
-                              type="text"
-                              value={editingDlDriveUrl}
-                              onChange={(e) => setEditingDlDriveUrl(e.target.value)}
-                              placeholder="https://drive.google.com/..."
-                              className="flex-1 px-2.5 py-1.5 rounded-lg bg-dark-900 border border-brand-500/50 text-xs text-white font-mono"
-                            />
-                            <button
-                              onClick={() => handleSaveDlDriveUrl(item)}
-                              disabled={actionLoading === `dl-save-${item.key}`}
-                              className="px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-bold"
-                            >
-                              Save
-                            </button>
-                            <button
-                              onClick={() => setEditingDlId(null)}
-                              className="px-2.5 py-1.5 rounded-lg bg-white/5 text-dark-300 text-xs"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <button
-                              onClick={() => {
-                                setEditingDlId(item.key);
-                                setEditingDlDriveUrl(item.drive_url || '');
-                              }}
-                              className="px-3 py-1 rounded-lg bg-brand-500/20 text-brand-300 text-xs font-semibold hover:bg-brand-500/30"
-                            >
-                              {item.drive_url ? 'Edit Drive Link' : '+ Add Drive Link'}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* COMMENTS TAB */}
         {tab === 'comments' && (
